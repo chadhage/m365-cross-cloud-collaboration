@@ -359,12 +359,12 @@
           <span class="small">Evidence reviewed <time datetime="2026-12-02">02 December 2026</time></span>
         </div>
         <h1 id="overview-title">GCC High cross-cloud collaboration architecture</h1>
-        <p class="lede">The requested &ldquo;DMZ or lobby&rdquo; maps to workload-specific policies and resource permissions. Microsoft does not document a single GCC High service that enforces access and information release across these workloads. <a class="cite" href="#source-S01">S01</a><a class="cite" href="#source-S02">S02</a><a class="cite" href="#source-S03">S03</a><a class="cite" href="#source-S14">S14</a></p>
+        <p class="lede">Policy-controlled cross-cloud collaboration relies on workload-specific policies and resource permissions. Microsoft does not document a single GCC High service that enforces access and information release across these workloads. <a class="cite" href="#source-S01">S01</a><a class="cite" href="#source-S02">S02</a><a class="cite" href="#source-S03">S03</a><a class="cite" href="#source-S14">S14</a></p>
         <div class="hero-links">
           <a class="button primary" href="#architecture">Reference architecture <span aria-hidden="true">&rarr;</span></a>
           <a class="button" href="#capabilities">Workload support by cloud pair</a>
         </div>
-        <div class="scope-tags" aria-label="Customer-confirmed collaboration scope">
+        <div class="scope-tags" aria-label="Workloads covered">
           <span>Meetings</span><span>Chat &amp; calling</span><span>Persistent channels</span>
           <span>Files &amp; coauthoring</span><span>Applications</span><span>Controlled exchange</span><span>GAL &amp; email</span>
         </div>
@@ -375,7 +375,7 @@
         <h2>Tenant placement</h2>
         <p>Use a workspace in the existing GCC High tenant if project-level controls meet the isolation requirements. Evaluate a dedicated GCC High meet-me tenant if partners must not access the production tenant or if collaboration requires separate tenant-wide policies or administrators. <a class="cite" href="#source-S17">S17</a></p>
         <p><a href="#meet-me-tenant">Compare meet-me tenant placement and identity models &rarr;</a></p>
-        <p class="small muted">Workload scope is confirmed. See <a href="#decisions">open customer decisions</a> for the inputs required before deployment.</p>
+        <p class="small muted">See <a href="#decisions">deployment decisions</a> for the inputs required before deployment.</p>
       </section>
 
       <section id="boundaries" aria-labelledby="boundaries-title">
@@ -857,14 +857,14 @@
 
       <section id="decisions" aria-labelledby="decisions-title">
         <span class="eyebrow accent">10 / Unresolved customer decisions</span>
-        <h2 id="decisions-title">Open customer decisions</h2>
-        <p class="section-intro">The customer has confirmed workload scope only.</p>
+        <h2 id="decisions-title">Deployment decisions</h2>
+        <p class="section-intro">Validate the inputs below for the workloads selected for deployment.</p>
         <div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable open decisions">
           <table class="wide-table">
             <thead><tr><th scope="col">Decision</th><th scope="col">Needed input / accountable owner</th><th scope="col">Effect on architecture</th></tr></thead>
             <tbody>
               <tr><th scope="row">D1 / Information categories</th><td>Public, internal, FCI, specific CUI categories, export controls, privacy/contract restrictions. Information owner + compliance.</td><td>Determines legal disclosure, destination, protection, and inspection requirements.</td></tr>
-              <tr><th scope="row">D2 / Actual partners</th><td>Named product/cloud, verified tenant IDs, domains, and partner admin cooperation. Identity + partner owner.</td><td>Determines supported pair, trust configuration, feature availability, and support escalation.</td></tr>
+              <tr><th scope="row">D2 / Partner tenants</th><td>Named product/cloud, verified tenant IDs, domains, and partner admin cooperation. Identity + partner owner.</td><td>Determines supported pair, trust configuration, feature availability, and support escalation.</td></tr>
               <tr><th scope="row">D3 / Recipient eligibility</th><td>Approved individuals, vetting evidence, allowed purpose/location, export/program authorization. Security + legal/export authority.</td><td>Determines who may view content, not merely who can authenticate.</td></tr>
               <tr><th scope="row">D4 / Data destinations</th><td>Existing-tenant zone versus meet-me hub, hub cloud, authoritative host, inbound/outbound directions, approved endpoints, download/print/sync, recordings. Data + endpoint owners.</td><td>Determines placement, workspace versus release lane, and residual copy risks. A new tenant is a new data destination.</td></tr>
               <tr><th scope="row">D5 / Trust and UX</th><td>B2B guests versus native hub accounts, acceptable home MFA/device evidence, guest switching, anonymous restrictions, admin/recovery isolation. Identity + security.</td><td>Determines resource versus identity isolation and viable CA/session/client paths; native accounts require their own eligibility and licensing, not a policy bypass.</td></tr>
@@ -1255,7 +1255,7 @@
             id: input.value, title: input.closest("label").querySelector("strong").textContent,
             notedByReader: input.checked, executedByThisGuide: false
           })),
-          unresolvedCustomerDecisions: ["Information categories", "Actual partners", "Recipient eligibility", "Data destinations", "Trust and UX", "Scale and lifecycle", "Tenant readiness", "Authorization and evidence", "Delivery ownership"],
+          unresolvedCustomerDecisions: ["Information categories", "Partner tenants", "Recipient eligibility", "Data destinations", "Trust and UX", "Scale and lifecycle", "Tenant readiness", "Authorization and evidence", "Delivery ownership"],
           sourceConflicts: ["GCC High file-sharing service wording versus cross-cloud workload guidance", "Dated sync preview wording versus current Entra support documentation"],
           sources
         };

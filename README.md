@@ -6,8 +6,9 @@ support, select a tenant placement, and define pilot acceptance tests.
 
 ## Open the guide
 
-Download [gcc-high-collaboration.html](./.docs/gcc-high-collaboration.html) and
-open it in a browser with JavaScript enabled. The guide runs offline, with no
+Open the [live guide on GitHub Pages](https://chadhage.github.io/m365-cross-cloud-collaboration/gcc-high-collaboration.html)
+or download [gcc-high-collaboration.html](./docs/gcc-high-collaboration.html) and
+open it in a browser with JavaScript enabled. The downloaded guide runs offline, with no
 installation, sign-in, or tenant connection. External Microsoft Learn links
 require an internet connection.
 
@@ -23,4 +24,4 @@ require an internet connection.
 This draft is reference material, not official Microsoft product documentation,
 a support commitment, or authorization to deploy or release data. Confirm
 workload support and controls for the specific tenant pair before production use.
-See the guide's [trademark, support, and licensing notices](./.docs/gcc-high-collaboration.html#notices).
+See the guide's [trademark, support, and licensing notices](https://chadhage.github.io/m365-cross-cloud-collaboration/gcc-high-collaboration.html#notices).
