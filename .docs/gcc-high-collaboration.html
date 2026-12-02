@@ -1,0 +1,1332 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Source-backed architectural guidance for policy-controlled collaboration between GCC High and other Microsoft clouds.">
+  <title>GCC High cross-cloud collaboration architecture</title>
+  <script>
+    (() => {
+      const param = new URLSearchParams(window.location.search).get("clawpilotTheme");
+      const theme =
+        param || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      document.documentElement.setAttribute("data-theme", theme);
+    })();
+  </script>
+  <style>
+    :root {
+      color-scheme: light;
+      --cp-bg: #f7f4ef;
+      --cp-bg-elevated: #fcfbf8;
+      --cp-surface: #ffffff;
+      --cp-surface-soft: #f5f5f5;
+      --cp-border: #dedede;
+      --cp-border-strong: #919191;
+      --cp-text: #242424;
+      --cp-text-muted: #5c5c5c;
+      --cp-text-soft: #6f6f6f;
+      --cp-accent: #b11f4b;
+      --cp-accent-hover: #9a1a41;
+      --cp-accent-soft: rgba(177, 31, 75, 0.08);
+      --cp-accent-fg: #ffffff;
+      --cp-success: #16a34a;
+      --cp-danger: #dc2626;
+      --cp-warning: #f59e0b;
+      --cp-link: #0078d4;
+      --cp-shadow: 0 18px 48px rgba(0, 0, 0, 0.12);
+      --cp-overlay: rgba(255, 255, 255, 0.8);
+      --cp-panel: rgba(255, 255, 255, 0.86);
+      --cp-panel-strong: rgba(255, 255, 255, 0.96);
+      --cp-sheen: rgba(255, 255, 255, 0.55);
+      --cp-highlight: rgba(177, 31, 75, 0.12);
+    }
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --cp-bg: #3d3b3a;
+      --cp-bg-elevated: #343231;
+      --cp-surface: #292929;
+      --cp-surface-soft: #2e2e2e;
+      --cp-border: #474747;
+      --cp-border-strong: #5f5f5f;
+      --cp-text: #dedede;
+      --cp-text-muted: #919191;
+      --cp-text-soft: #b0b0b0;
+      --cp-accent: #fd8ea1;
+      --cp-accent-hover: #fb7b91;
+      --cp-accent-soft: rgba(253, 142, 161, 0.14);
+      --cp-accent-fg: #1a1a1a;
+      --cp-success: #4ade80;
+      --cp-danger: #f87171;
+      --cp-warning: #fbbf24;
+      --cp-link: #4da6ff;
+      --cp-shadow: 0 18px 48px rgba(0, 0, 0, 0.32);
+      --cp-overlay: rgba(41, 41, 41, 0.88);
+      --cp-panel: rgba(41, 41, 41, 0.72);
+      --cp-panel-strong: rgba(41, 41, 41, 0.96);
+      --cp-sheen: rgba(255, 255, 255, 0.04);
+      --cp-highlight: rgba(253, 142, 161, 0.12);
+    }
+    :root {
+      --cp-card-shadow: 0 0 2px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.14);
+      font-family: "Segoe UI", Aptos, Calibri, -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 16px;
+      scroll-behavior: smooth;
+      scroll-padding-top: 6rem;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--cp-bg); color: var(--cp-text); line-height: 1.65; }
+    a { color: var(--cp-link); text-underline-offset: 0.2em; }
+    a:hover { text-decoration-thickness: 2px; }
+    button, input, select { font: inherit; }
+    button, .button {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+      min-height: 44px; padding: 0.5rem 1rem; border: 1px solid var(--cp-border-strong);
+      border-radius: 0.625rem; background: var(--cp-surface); color: var(--cp-text);
+      font-size: 0.875rem; font-weight: 600; cursor: pointer; text-decoration: none;
+    }
+    button:hover, .button:hover { border-color: var(--cp-accent); background: var(--cp-accent-soft); }
+    .primary { background: var(--cp-accent); border-color: var(--cp-accent); color: var(--cp-accent-fg); }
+    .primary:hover { background: var(--cp-accent-hover); color: var(--cp-accent-fg); }
+    :focus-visible { outline: 3px solid var(--cp-link); outline-offset: 4px; }
+    h1, h2, h3, h4 { line-height: 1.2; letter-spacing: -0.025em; }
+    h1 { font-size: clamp(2.5rem, 5.2vw, 4.75rem); font-weight: 650; margin: 1.25rem 0 1.5rem; max-width: 16ch; }
+    h2 { font-size: clamp(1.75rem, 3vw, 2.25rem); margin: 0.75rem 0 1rem; font-weight: 650; }
+    h3 { font-size: 1.15rem; margin: 0 0 0.75rem; }
+    h4 { font-size: 1rem; margin: 1.5rem 0 0.5rem; }
+    p { margin: 0 0 1rem; }
+    ul, ol { padding-left: 1.25rem; }
+    li { margin-bottom: 0.5rem; }
+    strong { font-weight: 650; }
+    small, .small { font-size: 0.8125rem; }
+    code { font-family: Consolas, "Courier New", Courier, monospace; font-size: 0.9em; overflow-wrap: anywhere; }
+    .muted, .lede, .section-intro { color: var(--cp-text-soft); }
+    .eyebrow { font-size: 0.6875rem; font-weight: 750; letter-spacing: 0.14em; text-transform: uppercase; }
+    .accent { color: var(--cp-accent); }
+    .skip { position: fixed; top: -100px; left: 1rem; z-index: 20; padding: 0.75rem; background: var(--cp-surface); }
+    .skip:focus { top: 0.75rem; }
+    .topbar {
+      min-height: 76px; position: sticky; top: 0; z-index: 10; display: flex; align-items: center;
+      justify-content: space-between; flex-wrap: wrap; gap: 1rem; padding: 0.75rem 2rem;
+      background: var(--cp-bg-elevated); border-bottom: 1px solid var(--cp-border);
+    }
+    .brand-group { display: flex; align-items: center; gap: 1rem; }
+    .hamburger-icon { display: grid; gap: 4px; width: 18px; }
+    .hamburger-icon span { height: 2px; background: var(--cp-text); border-radius: 1px; }
+    .brand { display: flex; gap: 0.75rem; align-items: center; text-decoration: none; color: var(--cp-text); }
+    .microsoft-logo { display: block; flex: none; width: 6rem; height: auto; }
+    html[data-theme="dark"] .microsoft-logo { background: var(--cp-text); padding: 0.25rem; border-radius: 4px; }
+    .brand-name { font-weight: 700; font-size: 0.875rem; letter-spacing: 0.02em; }
+    .brand-sub { display: block; font-size: 0.6875rem; font-weight: 400; color: var(--cp-text-soft); letter-spacing: 0.04em; }
+    .draft { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.06em; padding: 0.25rem 0.625rem; border: 1px solid var(--cp-border-strong); border-radius: 4px; }
+    .layout { max-width: 1440px; margin: 0 auto; }
+    body.drawer-open { overflow: hidden; }
+    .navigation-drawer {
+      position: fixed; inset: 0 auto 0 0; width: min(360px, calc(100vw - 24px));
+      height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0;
+      background: var(--cp-bg-elevated); color: var(--cp-text); border: 0;
+      border-right: 1px solid var(--cp-border); border-radius: 0 16px 16px 0;
+      box-shadow: var(--cp-card-shadow);
+    }
+    .navigation-drawer[open] { display: flex; flex-direction: column; }
+    .navigation-drawer::backdrop { background: var(--cp-overlay); }
+    .drawer-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.5rem; border-bottom: 1px solid var(--cp-border); }
+    .drawer-heading h2 { font-size: 1.125rem; margin: 0; }
+    .drawer-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 1.5rem; }
+    .drawer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+    .drawer-actions .draft { margin-right: auto; }
+    .drawer-body nav { display: grid; gap: 0.25rem; margin: 1.5rem 0 2rem; }
+    .nav-link { display: flex; gap: 0.75rem; align-items: center; min-height: 44px; text-decoration: none; padding: 0.5rem 0.625rem; border-radius: 0.625rem; font-size: 0.8125rem; color: var(--cp-text); border-left: 2px solid var(--cp-bg-elevated); }
+    .nav-link span { font-size: 0.625rem; font-family: Consolas, "Courier New", Courier, monospace; color: var(--cp-text-soft); }
+    .nav-link:hover { background: var(--cp-surface); }
+    .nav-link[aria-current="location"] { color: var(--cp-accent); border-left-color: var(--cp-accent); background: var(--cp-accent-soft); font-weight: 650; }
+    .drawer-note { padding-top: 1.25rem; border-top: 1px solid var(--cp-border); font-size: 0.75rem; color: var(--cp-text-soft); }
+    main { min-width: 0; padding: 0 3.5rem; }
+    section { padding: 3.5rem 0; border-bottom: 1px solid var(--cp-border); }
+    .hero { padding-top: 3.5rem; }
+    .hero-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; color: var(--cp-text-soft); }
+    .hero h1 em { font-style: normal; color: var(--cp-accent); }
+    .lede { max-width: 65ch; font-size: 1.125rem; line-height: 1.75; }
+    .hero-links { display: flex; gap: 0.75rem; flex-wrap: wrap; margin: 2rem 0; }
+    .scope-tags { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1.5rem 0 2rem; }
+    .scope-tags span { border: 1px solid var(--cp-border); padding: 0.25rem 0.625rem; border-radius: 5px; font-size: 0.75rem; background: var(--cp-bg-elevated); }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+    .card { padding: 1.5rem; border-radius: 16px; border: 1px solid var(--cp-border); background: var(--cp-surface); box-shadow: var(--cp-card-shadow); }
+    .card p:last-child, .callout p:last-child { margin-bottom: 0; }
+    .callout { padding: 1.25rem 1.5rem; border-left: 3px solid var(--cp-accent); background: var(--cp-accent-soft); border-radius: 0 0.625rem 0.625rem 0; margin: 1.5rem 0; }
+    .callout strong:first-child { display: block; margin-bottom: 0.375rem; }
+    .section-heading { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 1rem; }
+    .section-intro { max-width: 76ch; margin-bottom: 1.75rem; }
+    .number { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border: 1px solid var(--cp-border-strong); border-radius: 50%; font-family: Consolas, "Courier New", Courier, monospace; font-size: 0.75rem; margin-bottom: 1rem; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--cp-border); border-radius: 0.625rem; background: var(--cp-surface); margin: 1.25rem 0; }
+    table { border-collapse: collapse; width: 100%; text-align: left; font-size: 0.875rem; }
+    th { font-size: 0.6875rem; text-transform: uppercase; letter-spacing: 0.06em; background: var(--cp-surface-soft); color: var(--cp-text-soft); font-weight: 700; }
+    th, td { padding: 1rem; vertical-align: top; border-bottom: 1px solid var(--cp-border); }
+    tbody tr:last-child td, tbody tr:last-child th { border-bottom: 0; }
+    tbody th { background: var(--cp-surface); color: var(--cp-text); font-size: 0.875rem; text-transform: none; letter-spacing: normal; }
+    caption { text-align: left; padding: 1rem; font-weight: 650; }
+    .wide-table { min-width: 760px; }
+    .cap-table th:first-child { width: 18%; }
+    .cap-table th:nth-child(2) { width: 23%; }
+    .status { display: inline-block; font-size: 0.6875rem; line-height: 1.5; font-weight: 700; padding: 0.2rem 0.5rem; border: 1px solid var(--cp-border-strong); border-radius: 4px; margin-bottom: 0.5rem; }
+    .status.documented { color: var(--cp-accent); background: var(--cp-accent-soft); border-color: var(--cp-accent); }
+    .status.blocked { border-style: dashed; }
+    .cell-note { display: block; color: var(--cp-text-soft); font-size: 0.8125rem; }
+    .cite { display: inline-block; font-size: 0.6875rem; font-weight: 650; margin: 0.25rem 0.375rem 0 0; text-decoration: none; }
+    label { display: block; font-weight: 650; font-size: 0.8125rem; }
+    input[type="search"], select { display: block; width: 100%; min-height: 44px; padding: 0.625rem 0.75rem; margin-top: 0.375rem; background: var(--cp-surface); color: var(--cp-text); border: 1px solid var(--cp-border-strong); border-radius: 0.625rem; }
+    .filters { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(180px, 1.5fr); gap: 1rem; }
+    .legend { display: flex; flex-wrap: wrap; gap: 1.25rem; color: var(--cp-text-soft); font-size: 0.75rem; }
+    .legend span::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 0.375rem; background: var(--cp-accent); }
+    .legend span:nth-child(2)::before { background: var(--cp-border-strong); }
+    .legend span:nth-child(3)::before { background: var(--cp-surface); border: 1px dashed var(--cp-text); }
+    figure { margin: 1.5rem 0 2rem; }
+    .architecture-map { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 2.4fr); gap: 0.75rem; align-items: start; }
+    .diagram-tenant { min-width: 0; border: 1px solid var(--cp-border-strong); border-radius: 16px; padding: 1rem; }
+    .diagram-tenant > h3 { margin: 0 0 0.75rem; font-size: 1rem; }
+    .diagram-access { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 0.75rem; }
+    .diagram-access + .zone { margin-top: 0.75rem; }
+    .diagram-heading { display: flex; align-items: center; gap: 0.5rem; }
+    .diagram-heading svg { flex: 0 0 auto; width: 1.5rem; height: 1.5rem; }
+    .diagram-arrow { align-self: center; color: var(--cp-accent); font-size: 1.25rem; font-weight: 700; }
+    .diagram-arrow::before { content: "\2192"; }
+    .diagram-sources { display: block; margin-top: 0.25rem; }
+    .zone { border: 1px solid var(--cp-border-strong); border-radius: 16px; padding: 1.25rem; background: var(--cp-surface); min-width: 0; }
+    .zone small { display: block; font-size: 0.625rem; font-weight: 750; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 1.25rem; color: var(--cp-text-soft); }
+    .zone h3 { font-size: 1rem; }
+    .zone p { font-size: 0.8125rem; }
+    .zone.gate { border: 2px dashed var(--cp-accent); background: var(--cp-accent-soft); }
+    .zone.workspace { border-top: 4px solid var(--cp-accent); }
+    .zone.core { border-style: dashed; background: var(--cp-bg-elevated); }
+    .flow-band { border: 1px solid var(--cp-border); padding: 0.75rem 1rem; font-size: 0.8125rem; border-radius: 0.625rem; margin-top: 0.75rem; background: var(--cp-surface); }
+    figcaption { color: var(--cp-text-soft); font-size: 0.75rem; margin-top: 0.75rem; }
+    .flows { counter-reset: flow; list-style: none; padding: 0; display: grid; gap: 0.75rem; }
+    .flows li { counter-increment: flow; padding: 1rem 1rem 1rem 3.5rem; position: relative; border-bottom: 1px solid var(--cp-border); font-size: 0.875rem; }
+    .flows li::before { content: "F" counter(flow); position: absolute; left: 0.5rem; color: var(--cp-accent); font: 0.8125rem Consolas, "Courier New", Courier, monospace; }
+    .pattern-card { display: flex; flex-direction: column; }
+    .pattern-card .eyebrow { color: var(--cp-accent); margin-bottom: 1rem; }
+    .pattern-card ul { font-size: 0.875rem; flex: 1; }
+    .decision-shell { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; }
+    .decision-form { display: grid; gap: 1rem; }
+    .decision-result { border-top: 4px solid var(--cp-accent); }
+    .decision-result h3 { font-size: 1.5rem; margin: 1rem 0; }
+    .decision-result li { font-size: 0.875rem; }
+    .decision-actions { margin-top: 1.5rem; }
+    .live-message { min-height: 1.5em; margin: 0.5rem 0 0; font-size: 0.8125rem; color: var(--cp-text-soft); }
+    details { border: 1px solid var(--cp-border); border-radius: 0.625rem; background: var(--cp-surface); margin-bottom: 0.75rem; }
+    summary { cursor: pointer; padding: 1.125rem 1.25rem; font-weight: 650; line-height: 1.5; }
+    summary:hover { background: var(--cp-accent-soft); border-radius: 0.625rem; }
+    summary .playbook-number { color: var(--cp-accent); font: 0.75rem Consolas, "Courier New", Courier, monospace; margin-right: 0.75rem; }
+    .detail-content { padding: 0 1.5rem 1.5rem; }
+    .detail-content p, .detail-content li { font-size: 0.875rem; }
+    .detail-content h4:first-child { margin-top: 0.5rem; }
+    .detail-content .grid-2 { column-gap: 2rem; }
+    .roadmap { list-style: none; padding: 0; counter-reset: phase; }
+    .roadmap > li { position: relative; padding: 0.5rem 0 1.5rem 3.5rem; border-left: 1px solid var(--cp-border-strong); margin: 0 0 0 1rem; }
+    .roadmap > li::before { content: counter(phase); counter-increment: phase; position: absolute; left: -1rem; top: 0; display: grid; place-items: center; width: 2rem; height: 2rem; background: var(--cp-surface); border: 1px solid var(--cp-accent); color: var(--cp-accent); border-radius: 50%; font-size: 0.75rem; }
+    .roadmap > li:last-child { border-left-color: var(--cp-bg); padding-bottom: 0; }
+    .roadmap p { font-size: 0.875rem; margin-bottom: 0.5rem; }
+    .checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; margin: 1.5rem 0; }
+    .check { display: flex; align-items: flex-start; gap: 0.75rem; padding: 1rem; border: 1px solid var(--cp-border); border-radius: 0.625rem; background: var(--cp-surface); cursor: pointer; font-weight: 400; }
+    .check input { width: 20px; height: 20px; flex: 0 0 20px; margin: 0.2rem 0 0; accent-color: var(--cp-accent); }
+    .check strong { display: block; margin-bottom: 0.25rem; }
+    .check span span { display: block; color: var(--cp-text-soft); font-size: 0.75rem; }
+    progress { width: 100%; height: 8px; accent-color: var(--cp-accent); display: block; margin: 0.75rem 0; border: 0; border-radius: 4px; background: var(--cp-border); }
+    progress::-webkit-progress-bar { background: var(--cp-border); border-radius: 4px; }
+    progress::-webkit-progress-value { background: var(--cp-accent); border-radius: 4px; }
+    progress::-moz-progress-bar { background: var(--cp-accent); border-radius: 4px; }
+    .source-list { list-style: none; padding: 0; }
+    .source-list li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 1rem; padding: 1rem 0; border-bottom: 1px solid var(--cp-border); scroll-margin-top: 6rem; font-size: 0.875rem; }
+    .source-list .source-id { color: var(--cp-accent); font: 0.75rem Consolas, "Courier New", Courier, monospace; padding-top: 0.25rem; }
+    .source-list small { display: block; color: var(--cp-text-soft); margin-top: 0.25rem; }
+    .footer { padding: 2rem 0; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 1rem; font-size: 0.75rem; color: var(--cp-text-soft); }
+    .footer-brand { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem; }
+    .footer-notices { flex-basis: 100%; }
+    .footer-notices h2 { font-size: 0.875rem; margin: 0; }
+    .footer-notices p { max-width: 90ch; margin: 0.5rem 0 0; }
+    .empty-state { text-align: center; padding: 2rem; }
+    [hidden] { display: none !important; }
+    @media (min-width: 1500px) { main { padding-left: 4.5rem; padding-right: 4.5rem; } }
+    @media (max-width: 1199px) {
+      main { padding: 0 2rem; }
+      .grid-3 { gap: 0.75rem; }
+      .card { padding: 1.25rem; }
+    }
+    @media (max-width: 899px) {
+      :root { scroll-padding-top: 7rem; }
+      .topbar { padding: 0.75rem 1.25rem; }
+      main { padding: 0 1.5rem; }
+      .decision-shell { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 599px) {
+      :root { scroll-padding-top: 7rem; }
+      .topbar { gap: 0.5rem; padding: 0.75rem 1rem; flex-wrap: wrap; }
+      .brand-group { gap: 0.5rem; }
+      .brand { gap: 0.5rem; }
+      .microsoft-logo { width: 4.75rem; }
+      .brand-name { font-size: 0.75rem; }
+      .brand-sub { font-size: 0.625rem; }
+      .menu-label { display: none; }
+      .topbar button { padding: 0.375rem 0.625rem; font-size: 0.75rem; }
+      main { padding: 0 1rem; }
+      section, .hero { padding-top: 2.5rem; padding-bottom: 2.5rem; }
+      .grid-3, .grid-2, .checks, .filters { grid-template-columns: 1fr; }
+      .hero h1 { max-width: 16ch; }
+      .hero-meta { gap: 0.5rem; }
+      .callout { padding: 1rem; }
+      .source-list li { grid-template-columns: 36px minmax(0, 1fr); gap: 0.5rem; }
+    }
+    @media screen and (max-width: 799px) {
+      .architecture-map, .diagram-access { grid-template-columns: minmax(0, 1fr); }
+      .diagram-arrow { justify-self: center; }
+      .diagram-arrow::before { content: "\2193"; }
+    }
+    @media (prefers-reduced-motion: reduce) { :root { scroll-behavior: auto; } }
+    @media print {
+      :root { font-size: 10pt; }
+      body, body.drawer-open { background: var(--cp-surface); overflow: visible; }
+      .topbar, .navigation-drawer, .hero-links, .no-print, .skip { display: none !important; }
+      .navigation-drawer::backdrop { display: none; }
+      .layout { display: block; }
+      main { padding: 0; }
+      section, .hero { padding: 1.5rem 0; }
+      h1 { font-size: 36pt; max-width: none; }
+      h2, h3, h4, summary { break-after: avoid; }
+      .card, .callout, .check, .zone { box-shadow: none; break-inside: avoid; }
+      .table-wrap { overflow: visible; }
+      .wide-table { min-width: 0; }
+      table { font-size: 8pt; }
+      th, td { padding: 0.5rem; }
+      tr { break-inside: avoid; }
+      thead { display: table-header-group; }
+      .architecture-map { break-inside: avoid; }
+      .decision-shell { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      details { break-inside: auto; }
+      .source-list small { font-size: 8pt; }
+      .source-list a::after { content: " (" attr(href) ")"; font-size: 7pt; overflow-wrap: anywhere; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to guidance</a>
+  <header class="topbar">
+    <div class="brand-group">
+      <button id="navigation-toggle" type="button" aria-label="Open guide navigation" aria-controls="navigation-drawer" aria-expanded="false" aria-haspopup="dialog">
+        <span class="hamburger-icon" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="menu-label">Menu</span>
+      </button>
+      <a class="brand" href="#overview" aria-label="GCC High collaboration architecture overview">
+        <img class="microsoft-logo" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAANgAAAAuCAYAAABK69fpAAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAAyhpVFh0WE1MOmNvbS5hZG9iZS54bXAAAAAAADw/eHBhY2tldCBiZWdpbj0i77u/IiBpZD0iVzVNME1wQ2VoaUh6cmVTek5UY3prYzlkIj8+IDx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9IkFkb2JlIFhNUCBDb3JlIDUuNi1jMTMyIDc5LjE1OTI4NCwgMjAxNi8wNC8xOS0xMzoxMzo0MCAgICAgICAgIj4gPHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj4gPHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iIHhtbG5zOnN0UmVmPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvc1R5cGUvUmVzb3VyY2VSZWYjIiB4bWxuczp4bXA9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8iIHhtcE1NOkRvY3VtZW50SUQ9InhtcC5kaWQ6QTAwQkM2Mzk4NDBBMTFFNjhDQkVCOTdDMjE1NkM3RkQiIHhtcE1NOkluc3RhbmNlSUQ9InhtcC5paWQ6QTAwQkM2Mzg4NDBBMTFFNjhDQkVCOTdDMjE1NkM3RkQiIHhtcDpDcmVhdG9yVG9vbD0iQWRvYmUgUGhvdG9zaG9wIENDIDIwMTUuNSAoV2luZG93cykiPiA8eG1wTU06RGVyaXZlZEZyb20gc3RSZWY6aW5zdGFuY2VJRD0ieG1wLmlpZDpBMkM5MzFBNDcwQTExMUU2QUVERkExNDU3ODU1M0I3QiIgc3RSZWY6ZG9jdW1lbnRJRD0ieG1wLmRpZDpBMkM5MzFBNTcwQTExMUU2QUVERkExNDU3ODU1M0I3QiIvPiA8L3JkZjpEZXNjcmlwdGlvbj4gPC9yZGY6UkRGPiA8L3g6eG1wbWV0YT4gPD94cGFja2V0IGVuZD0iciI/PgQJy/MAAAxESURBVHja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" width="216" height="46" alt="">
+        <span class="brand-name">Microsoft 365 GCC High<span class="brand-sub">Cross-cloud collaboration architecture</span></span>
+      </a>
+    </div>
+  </header>
+  <div class="layout">
+    <dialog class="navigation-drawer" id="navigation-drawer" aria-labelledby="navigation-title">
+      <div class="drawer-heading">
+        <h2 id="navigation-title">Guide navigation</h2>
+        <button id="navigation-close" type="button" aria-label="Close guide navigation" autofocus>Close &times;</button>
+      </div>
+      <div class="drawer-body">
+      <div class="drawer-actions" role="group" aria-label="Guide actions">
+        <span class="draft">DRAFT FOR REVIEW</span>
+        <button id="theme-toggle" type="button">Change theme</button>
+        <button id="print-guide" type="button">Print / PDF</button>
+      </div>
+      <nav aria-label="Guide sections">
+        <a class="nav-link" href="#overview" aria-current="location"><span>01</span> Overview</a>
+        <a class="nav-link" href="#boundaries"><span>02</span> Cloud boundaries</a>
+        <a class="nav-link" href="#capabilities"><span>03</span> Workload support</a>
+        <a class="nav-link" href="#architecture"><span>04</span> Reference architecture</a>
+        <a class="nav-link" href="#decision"><span>05</span> Deployment decision</a>
+        <a class="nav-link" href="#policies"><span>06</span> Policy &amp; enforcement</a>
+        <a class="nav-link" href="#playbooks"><span>07</span> Workload playbooks</a>
+        <a class="nav-link" href="#delivery"><span>08</span> Delivery &amp; licensing</a>
+        <a class="nav-link" href="#assurance"><span>09</span> Validation &amp; operations</a>
+        <a class="nav-link" href="#decisions"><span>10</span> Open decisions</a>
+        <a class="nav-link" href="#sources"><span>11</span> Evidence &amp; sources</a>
+      </nav>
+      <div class="drawer-note">
+        <p><strong>Audience</strong><br>CSA, customer architects, identity, security, compliance, and workload owners.</p>
+        <p>Runs offline. No sign-in, telemetry, or tenant access.</p>
+      </div>
+      </div>
+    </dialog>
+    <main id="main" tabindex="-1">
+      <section class="hero" id="overview" aria-labelledby="overview-title">
+        <div class="hero-meta">
+          <span class="eyebrow">01 / Overview</span>
+          <span class="small">Evidence reviewed <time datetime="2026-12-02">02 December 2026</time></span>
+        </div>
+        <h1 id="overview-title">GCC High cross-cloud collaboration architecture</h1>
+        <p class="lede">The requested &ldquo;DMZ or lobby&rdquo; maps to workload-specific policies and resource permissions. Microsoft does not document a single GCC High service that enforces access and information release across these workloads. <a class="cite" href="#source-S01">S01</a><a class="cite" href="#source-S02">S02</a><a class="cite" href="#source-S03">S03</a><a class="cite" href="#source-S14">S14</a></p>
+        <div class="hero-links">
+          <a class="button primary" href="#architecture">Reference architecture <span aria-hidden="true">&rarr;</span></a>
+          <a class="button" href="#capabilities">Workload support by cloud pair</a>
+        </div>
+        <div class="scope-tags" aria-label="Customer-confirmed collaboration scope">
+          <span>Meetings</span><span>Chat &amp; calling</span><span>Persistent channels</span>
+          <span>Files &amp; coauthoring</span><span>Applications</span><span>Controlled exchange</span><span>GAL &amp; email</span>
+        </div>
+        <div class="callout">
+          <strong>Identity trust is not permission to release information.</strong>
+          <p>GCC High hosting does not make an external person, device, destination, or cloud eligible for CUI, export-controlled data, or other restricted information. Viewing a screen, hearing a meeting, reading a subject line, or rendering a file can itself be a disclosure. A US cloud or a domain suffix is not proof of citizenship or export authorization.</p>
+        </div>
+        <h2>Tenant placement</h2>
+        <p>Use a workspace in the existing GCC High tenant if project-level controls meet the isolation requirements. Evaluate a dedicated GCC High meet-me tenant if partners must not access the production tenant or if collaboration requires separate tenant-wide policies or administrators. <a class="cite" href="#source-S17">S17</a></p>
+        <p><a href="#meet-me-tenant">Compare meet-me tenant placement and identity models &rarr;</a></p>
+        <p class="small muted">Workload scope is confirmed. See <a href="#decisions">open customer decisions</a> for the inputs required before deployment.</p>
+      </section>
+
+      <section id="boundaries" aria-labelledby="boundaries-title">
+        <span class="eyebrow accent">02 / Cloud boundaries</span>
+        <h2 id="boundaries-title">Microsoft 365 environments and Entra clouds</h2>
+        <p class="section-intro">Microsoft 365 service environments and Microsoft Entra/Azure cloud instances are related, but not interchangeable. Sharing an identity cloud does not imply workload parity or permission to share information.</p>
+        <div class="table-wrap">
+          <table>
+            <caption>Cloud mapping relevant to a GCC High resource tenant</caption>
+            <thead><tr><th scope="col">Partner environment</th><th scope="col">Entra / Azure cloud</th><th scope="col">Architecture implication</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Commercial Microsoft 365</th><td>Azure commercial</td><td>Cross-Azure-cloud B2B settings on both sides; workload-specific settings still required.</td></tr>
+              <tr><th scope="row">Microsoft 365 GCC</th><td>Azure commercial</td><td>GCC is not GCC High. Treat the identity path as commercial-to-government.</td></tr>
+              <tr><th scope="row">Microsoft 365 GCC High</th><td>Azure Government</td><td>Same Azure cloud, different tenant. Configure cross-tenant access and resource permissions.</td></tr>
+              <tr><th scope="row">Microsoft 365 DoD</th><td>Azure Government</td><td>Same Azure cloud, different M365 service environment. Validate DoD program restrictions; do not infer Exchange free/busy support.</td></tr>
+              <tr><th scope="row">Microsoft 365 operated by 21Vianet</th><td>Azure China</td><td>Government-to-China cross-cloud guest and authenticated meeting connections are not supported by the cited Teams guidance.</td></tr>
+              <tr><th scope="row">Other sovereign offerings</th><td>Offering-specific</td><td>Establish the exact product, operator, identity cloud, and documented pair first. &ldquo;Sovereign&rdquo; is not an interoperability guarantee.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="small">Cloud mapping and supported connection constraints: <a class="cite" href="#source-S02">S02</a><a class="cite" href="#source-S03">S03</a><a class="cite" href="#source-S08">S08</a><a class="cite" href="#source-S10">S10</a></p>
+        <div class="grid-2">
+          <div class="card">
+            <span class="number">A</span><h3>Trust boundary: identity</h3>
+            <p class="small">The home organization authenticates its user. The resource organization admits that external identity, evaluates its own policies, and assigns access. B2B does not copy the user's home password into GCC High.</p>
+          </div>
+          <div class="card">
+            <span class="number">B</span><h3>Trust boundary: information</h3>
+            <p class="small">A GCC High source document may remain hosted there, yet content can be rendered on an external endpoint, downloaded, transcribed, emailed, or copied. Identity metadata and logs also need approved handling.</p>
+          </div>
+        </div>
+        <div class="callout">
+          <strong>A project workspace is not a network DMZ.</strong>
+          <p>Teams, sites, and portals do not create an independently accredited boundary. Test direct resource URLs to verify that workload permissions enforce the same restrictions as the request workflow.</p>
+        </div>
+      </section>
+
+      <section id="capabilities" aria-labelledby="capabilities-title">
+        <span class="eyebrow accent">03 / Workload support</span>
+        <h2 id="capabilities-title">Workload support by cloud pair</h2>
+        <p class="section-intro">Select the partner environment. The resource environment is always GCC High. Status describes a documented route or a design constraint, not confirmation that the customer's tenant or compliance program permits it.</p>
+        <div class="filters no-print">
+          <label for="partner-cloud">Partner environment
+            <select id="partner-cloud">
+              <option value="commercial">Commercial Microsoft 365</option><option value="gcc">Microsoft 365 GCC</option>
+              <option value="gcch">Microsoft 365 GCC High</option><option value="dod">Microsoft 365 DoD</option>
+              <option value="china">21Vianet / Azure China</option><option value="other">Other sovereign offering</option>
+            </select>
+          </label>
+          <label for="capability-search">Find a capability or constraint
+            <input id="capability-search" type="search" placeholder="Try: channels, GAL, MFA, DoD" autocomplete="off">
+          </label>
+        </div>
+        <p id="matrix-context" class="small muted" aria-live="polite"></p>
+        <div class="legend"><span>Documented configuration</span><span>Validate or design</span><span>No documented native configuration</span></div>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable capability table">
+          <table class="wide-table cap-table">
+            <caption id="capability-caption">GCC High collaboration capabilities</caption>
+            <thead><tr><th scope="col">Outcome</th><th scope="col">Route / posture</th><th scope="col">Boundary, caveat &amp; evidence</th></tr></thead>
+            <tbody id="capability-rows"></tbody>
+          </table>
+        </div>
+        <p id="matrix-count" class="small muted" aria-live="polite"></p>
+        <noscript><div class="callout"><strong>JavaScript is disabled.</strong><p>The interactive matrix, decision brief, and checklist counter need JavaScript. All architecture, policy, playbook, and source guidance below remains readable.</p></div></noscript>
+      </section>
+
+      <section id="architecture" aria-labelledby="architecture-title">
+        <span class="eyebrow accent">04 / Reference architecture</span>
+        <h2 id="architecture-title">Reference architecture: existing GCC High tenant</h2>
+        <p class="section-intro">The diagram shows logical identity, access, release, and audit flows. Entra and each workload enforce their own policies; no inline proxy is assumed. See <a href="#meet-me-tenant">dedicated tenant placement</a> for the alternative.</p>
+        <figure aria-labelledby="architecture-caption">
+          <div class="architecture-map">
+            <div class="zone">
+              <small>01 / Partner home tenant</small>
+              <h3 class="diagram-heading">
+                <svg id="uuid-f8d4d392-7c12-4bd9-baff-66fbf7814b91" data-name="Layer 1" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+                  <path d="m3.802,14.032c.388.242,1.033.511,1.715.511.621,0,1.198-.18,1.676-.487,0,0,.001,0,.002-.001l1.805-1.128v4.073c-.286,0-.574-.078-.824-.234l-4.374-2.734Z" fill="#225086"/>
+                  <path d="m7.853,1.507L.353,9.967c-.579.654-.428,1.642.323,2.111,0,0,2.776,1.735,3.126,1.954.388.242,1.033.511,1.715.511.621,0,1.198-.18,1.676-.487,0,0,.001,0,.002-.001l1.805-1.128-4.364-2.728,4.365-4.924V1s0,0,0,0c-.424,0-.847.169-1.147.507Z" fill="#6df"/>
+                  <polygon points="4.636 10.199 4.688 10.231 9 12.927 9.001 12.927 9.001 12.927 9.001 5.276 9 5.275 4.636 10.199" fill="#cbf8ff"/>
+                  <path d="m17.324,12.078c.751-.469.902-1.457.323-2.111l-4.921-5.551c-.397-.185-.842-.291-1.313-.291-.925,0-1.752.399-2.302,1.026l-.109.123h0s4.364,4.924,4.364,4.924h0s0,0,0,0l-4.365,2.728v4.073c.287,0,.573-.078.823-.234l7.5-4.688Z" fill="#074793"/>
+                  <path d="m9.001,1v4.275s.109-.123.109-.123c.55-.627,1.377-1.026,2.302-1.026.472,0,.916.107,1.313.291l-2.579-2.909c-.299-.338-.723-.507-1.146-.507Z" fill="#0294e4"/>
+                  <polygon points="13.365 10.199 13.365 10.199 13.365 10.199 9.001 5.276 9.001 12.926 13.365 10.199" fill="#96bcc2"/>
+                </svg>
+                Microsoft Entra ID
+              </h3>
+              <p>Commercial, GCC, GCC High, or DoD, where the exact pair and use are supported.</p>
+              <p>Authenticates the partner and issues identity, MFA, and device claims where applicable.</p>
+            </div>
+            <span class="diagram-arrow" aria-hidden="true"></span>
+            <div class="diagram-tenant" role="group" aria-labelledby="diagram-tenant-title">
+              <h3 id="diagram-tenant-title">GCC High resource tenant</h3>
+              <div class="diagram-access">
+                <div class="zone gate">
+                  <small>02 / Identity policy</small>
+                  <h3 class="diagram-heading">
+                    <svg id="a12d75ea-cbb6-44fa-832a-e54cce009101" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+                      <defs><linearGradient id="e2b13d81-97e0-465a-b9ed-b7f57e1b3f8c" x1="9" y1="16.79" x2="9" y2="1.21" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#0078d4" /><stop offset="0.06" stop-color="#0a7cd7" /><stop offset="0.34" stop-color="#2e8ce1" /><stop offset="0.59" stop-color="#4897e9" /><stop offset="0.82" stop-color="#589eed" /><stop offset="1" stop-color="#5ea0ef" /></linearGradient></defs>
+                      <title>Icon-identity-233</title>
+                      <path d="M16.08,8.44c0,4.57-5.62,8.25-6.85,9a.43.43,0,0,1-.46,0c-1.23-.74-6.85-4.42-6.85-9V2.94a.44.44,0,0,1,.43-.44C6.73,2.39,5.72.5,9,.5s2.27,1.89,6.65,2a.44.44,0,0,1,.43.44Z" fill="#0078d4" />
+                      <path d="M15.5,8.48c0,4.2-5.16,7.57-6.29,8.25a.4.4,0,0,1-.42,0C7.66,16.05,2.5,12.68,2.5,8.48v-5A.41.41,0,0,1,2.9,3C6.92,2.93,6,1.21,9,1.21S11.08,2.93,15.1,3a.41.41,0,0,1,.4.4Z" fill="url(#e2b13d81-97e0-465a-b9ed-b7f57e1b3f8c)" />
+                      <path d="M11.85,7.66h-.4V6.24a2.62,2.62,0,0,0-.7-1.81,2.37,2.37,0,0,0-3.48,0,2.61,2.61,0,0,0-.7,1.81V7.66h-.4A.32.32,0,0,0,5.82,8v3.68a.32.32,0,0,0,.33.32h5.7a.32.32,0,0,0,.33-.32V8A.32.32,0,0,0,11.85,7.66Zm-1.55,0H7.7V6.22a1.43,1.43,0,0,1,.41-1,1.19,1.19,0,0,1,1.78,0,1.56,1.56,0,0,1,.16.2h0a1.4,1.4,0,0,1,.25.79Z" fill="#ffbd02" />
+                      <path d="M6.15,7.66h5.7a.32.32,0,0,1,.21.08L5.94,11.9a.33.33,0,0,1-.12-.24V8A.32.32,0,0,1,6.15,7.66Z" fill="#ffe452" />
+                      <path d="M11.85,7.66H6.15a.32.32,0,0,0-.21.08l6.12,4.16a.3.3,0,0,0,.12-.24V8A.32.32,0,0,0,11.85,7.66Z" fill="#ffd400" opacity="0.5" />
+                    </svg>
+                    Conditional Access
+                  </h3>
+                  <p>Configure partner-specific B2B settings and evaluate Conditional Access. Verify sponsor and information-owner approval before assignment.</p>
+                </div>
+                <div class="diagram-arrow" aria-hidden="true"></div>
+                <div class="zone workspace">
+                  <small>03 / Workload authorization</small><h3>Partner project resources</h3>
+                  <p>Teams project team, SharePoint project site, and assigned business apps. Workloads enforce membership, permissions, and applicable information protection policies.</p>
+                </div>
+              </div>
+              <div class="zone core">
+                <small>No grant from the partner access path</small><h3>Internal production resources</h3>
+                <p>Internal sites, teams, mailboxes, and apps remain outside the project grants.</p>
+              </div>
+            </div>
+          </div>
+          <div class="flow-band"><strong>Identity / access:</strong> Partner identity &rarr; distributed policy checks &rarr; explicitly assigned resource. No implicit grant to the core.</div>
+          <div class="flow-band"><strong>Separate release path:</strong> Approved source &rarr; authorized staging and inspection &rarr; release approval &rarr; approved destination. No automatic tenant mirror.</div>
+          <div class="flow-band"><strong>Audit:</strong> Send identity, workload, mail, approval, and transfer events to an approved log store accessible to customer operations.</div>
+          <figcaption id="architecture-caption">Arrows show the B2B access sequence, not a network route. The separate authenticated meeting path is covered in the <a href="#playbooks">Teams playbook</a>. Record identity claims, meeting content, and resource responses that cross the boundary.
+            <span class="diagram-sources">Icons: <a href="https://learn.microsoft.com/en-us/entra/architecture/architecture-icons">Microsoft Entra architecture icons</a> and <a href="https://learn.microsoft.com/en-us/azure/architecture/icons/">Azure architecture icons</a>.</span>
+          </figcaption>
+        </figure>
+        <h3>Access configuration and lifecycle</h3>
+        <ol class="flows">
+          <li><strong>Request and qualify.</strong> Capture sponsor, specific business purpose, data category, partner tenant ID, home UPN, intended resources, allowed endpoints, and an expiry. Do not collect sensitive payloads in an unapproved intake system.</li>
+          <li><strong>Establish scoped identity trust.</strong> For commercial/GCC-to-GCC High, both organizations enable the other Azure cloud and configure the specific partner tenant's inbound/outbound B2B settings. Enabling a cloud alone is insufficient. Use tenant IDs; cross-cloud Entra lookup by domain is not supported. <a class="cite" href="#source-S01">S01</a></li>
+          <li><strong>Evaluate the access path.</strong> Authenticate against the home identity system, evaluate resource-tenant policies, and grant only approved application/site/team permissions. For authenticated meetings without a guest, use the separate meeting connection path and test the MFA trust behavior. <a class="cite" href="#source-S03">S03</a></li>
+          <li><strong>Protect the information.</strong> Apply workload controls to the resource itself, including direct-link access. Inspect uploads in an authorized environment and restrict downloads where the chosen service, license, and clients support it. Do not assume browser-only access prevents screenshots or human disclosure.</li>
+          <li><strong>Reassess and terminate.</strong> Review sponsor need and eligibility, expire resource grants, revoke relevant sessions, reconcile memberships, and retain required evidence. Deleting a guest cannot recall previously downloaded data or erase another organization's records.</li>
+        </ol>
+        <h3>Access patterns and tenant placement</h3>
+        <p class="small muted">P1&ndash;P3 describe access or release patterns. P4 specifies a separate resource tenant that can host them.</p>
+        <div class="grid-2">
+          <article class="card pattern-card" id="pattern-meeting">
+            <p class="eyebrow">P1 / Meeting-only access</p><h3>Authenticated Teams meetings</h3>
+            <p class="small">For a defined conversation with no standing project membership.</p>
+            <ul><li>Partner-scoped cross-cloud meeting connection.</li><li>No guest account required for this path; existing guests must join using their guest account.</li><li>Controlled lobby, presentation, recording, and transcription settings.</li><li>No implied file, site, channel, or GAL access.</li></ul>
+          </article>
+          <article class="card pattern-card" id="pattern-workspace">
+            <p class="eyebrow">P2 / Existing-tenant placement</p><h3>Controlled guest workspace</h3>
+            <p class="small">For persistent project conversations, files, and assigned applications.</p>
+            <ul><li>GCC High hosts the authoritative project resources.</li><li>External users are B2B <strong>Guests</strong>, not external Members for cross-cloud Teams.</li><li>Separate project team/site; scoped grants and time-bounded lifecycle.</li><li>Client, file-sharing, policy, and recipient eligibility gates before production.</li></ul>
+          </article>
+          <article class="card pattern-card" id="pattern-release">
+            <p class="eyebrow">P3 / Copy to another environment</p><h3>Approved file release</h3>
+            <p class="small">For an authorized copy into a different security or cloud environment.</p>
+            <ul><li>Approved staging, content inspection, and destination validation.</li><li>Explicit release decision, chain of custody, receipt, and retention.</li><li>No automatic bidirectional synchronization.</li><li>Use an accredited cross-domain solution if the governing program requires one; generic MFT is not an equivalent.</li></ul>
+          </article>
+          <article class="card pattern-card" id="pattern-hub">
+            <p class="eyebrow">P4 / Separate-tenant placement</p><h3>Dedicated meet-me tenant</h3>
+            <p class="small">Both organizations collaborate in a dedicated third resource tenant, rather than admitting partners to either production estate.</p>
+            <ul><li>Select the hub's cloud from the approved information-handling requirements.</li><li>Choose scoped B2B guest identities or separately governed native hub accounts.</li><li>Host project meetings, teams, files, and applications in the hub; no implicit production access.</li><li>Fund independent tenant security, administration, licensing, audit, retention, and lifecycle operations.</li></ul>
+          </article>
+        </div>
+        <article class="card" id="meet-me-tenant" aria-labelledby="meet-me-title" style="margin-top: 2rem">
+          <p class="eyebrow accent">P4 / Separate resource tenant</p>
+          <h3 id="meet-me-title">Dedicated meet-me tenant</h3>
+          <p>A meet-me tenant hosts project resources for both organizations outside their production tenants. It uses standard tenant licensing and service controls; it is not a separate Microsoft service.</p>
+          <figure aria-labelledby="hub-caption">
+            <div class="grid-3">
+              <div class="zone core"><small>Production tenant A</small><h3>Customer GCC High core</h3><p>Customer staff participate through an approved hub identity. Internal teams, sites, mailboxes, and applications stay in production.</p></div>
+              <div class="zone workspace"><small>Separate resource tenant H</small><h3>GCC High meet-me hub</h3><p>Own directory, tenant policies, administrators, project teams/sites, applications, audit, retention, and approved identities.</p></div>
+              <div class="zone core"><small>Production tenant B</small><h3>Partner home environment</h3><p>Commercial, GCC, GCC High, or DoD participants, subject to supported identity paths and recipient eligibility. Other offerings require explicit assessment.</p></div>
+            </div>
+            <div class="flow-band"><strong>Guest model:</strong> A's approved users &rarr; H's resources &larr; B's approved users. Configure each home-to-hub relationship independently. A does not acquire access to B's production estate, or vice versa.</div>
+            <div class="flow-band"><strong>Native-account model:</strong> approved people sign in with separately provisioned H accounts. Their production identities are not federated into H by that model; access to home resources and data movement remain separate decisions.</div>
+            <figcaption id="hub-caption">H is a separate tenant, not a transit proxy. Trust is not transitive: A-to-H and B-to-H grants do not establish A-to-B access. Content introduced into H is a disclosure to a new resource boundary, even when both source and hub are GCC High.</figcaption>
+          </figure>
+          <h4>1. Hub cloud and information-handling requirements</h4>
+          <div class="table-wrap" tabindex="0" role="region" aria-label="Meet-me tenant cloud placement comparison">
+            <table class="wide-table">
+              <thead><tr><th scope="col">Hub placement</th><th scope="col">Appropriate use</th><th scope="col">Boundary and conditions</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Dedicated GCC High tenant</th><td>Candidate when the collaboration must satisfy GCC High-specific hosting, contractual, or program requirements and a separate resource/admin boundary is needed.</td><td>Operator eligibility, licensing, customer authorization, and every recipient/device still need approval. Cross-cloud B2B and workload limits remain for each guest leg; the hub does not inherit the customer's ATO or controls automatically.</td></tr>
+                <tr><th scope="row">Dedicated commercial tenant</th><td>Candidate for information explicitly authorized for that commercial environment, with suitable external collaboration controls.</td><td>Not an extension of GCC High accreditation. Authorize every publication or upload; a commercial hub must not be used to route protected information around a sovereign-cloud restriction.</td></tr>
+                <tr><th scope="row">Dedicated GCC tenant</th><td>Candidate where the customer's actual handling and contractual requirements permit GCC.</td><td>GCC is not GCC High, although its Entra identity cloud is commercial. Assess GCC's own service commitments; do not treat commercial and GCC compliance scopes as interchangeable.</td></tr>
+                <tr><th scope="row">DoD or another sovereign hub</th><td>Only a specifically supported, eligible, program-approved deployment.</td><td>DoD is not a generally purchasable contractor meet-me offering. Verify the actual operator, purchasing eligibility, service environment, permitted users, and every connection before proposing it.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="small muted">Cloud/program eligibility and workload constraints: <a class="cite" href="#source-S01">S01</a><a class="cite" href="#source-S02">S02</a><a class="cite" href="#source-S07">S07</a></p>
+          <h4>2. B2B guests versus native hub accounts</h4>
+          <div class="table-wrap" tabindex="0" role="region" aria-label="Meet-me tenant identity model comparison">
+            <table class="wide-table">
+              <thead><tr><th scope="col">Identity model</th><th scope="col">Authentication and authorization</th><th scope="col">Dependencies and limits</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">B2B guests in H</th><td>Approved users retain home credentials; H governs its own grants, Conditional Access, project membership, and expiry. Use Guest type for cross-cloud Teams.</td><td>Every home-to-H pair must be supported and configured. Profile switching, client/file caveats, and relevant home-identity compromise remain. Separate resources do <strong>not</strong> create independent identity isolation when home identities are trusted.</td></tr>
+                <tr><th scope="row">Native accounts in H</th><td>Approved people receive separately managed hub identities and required service licenses. They use H's workloads as H users rather than relying on a cross-cloud guest connection.</td><td>Requires independent onboarding, MFA, credential recovery, licensing, device policy, and offboarding. Not an entitlement to data or a way to make an unsupported home-cloud federation work. Identity isolation also depends on administrator, credential, device, recovery, and automation separation; native end-user accounts alone do not prove it.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="small muted">B2B separates resource administration but retains dependency on the home identity. See Microsoft's guidance on resource and identity isolation. <a class="cite" href="#source-S17">S17</a></p>
+          <h4>Workload configuration in the hub</h4>
+          <ul>
+            <li><strong>Meetings, chat/calling, and channels:</strong> host the approved collaboration in H. Guests use H's guest context; native H users use their hub accounts. Do not promise home-tenant aggregation or remove host-cloud feature limits, including GCC High shared-channel restrictions.</li>
+            <li><strong>Files and coauthoring:</strong> keep the authoritative project copy in H. Prove each guest-to-H path and the existing file-sharing support gate. Native H accounts avoid that guest-authentication dependency, but do not remove endpoint, licensing, information-protection, or upload/release requirements.</li>
+            <li><strong>Applications:</strong> provision or assign the approved H-side application and enforce its roles/API authorization. A hub account does not grant access to either organization's production applications.</li>
+            <li><strong>Controlled exchange:</strong> moving content from A or B into H, or out of H, needs the relevant information owner's authorization and approved handling. No automatic production-site mirror or bidirectional relay.</li>
+            <li><strong>GAL, email, and scheduling:</strong> create a curated hub directory and mailbox design only as needed. Home mailboxes, GALs, and calendars remain separate. Native hub mailboxes need appropriate licensing; do not auto-forward protected mail or imply that guest invitations merge calendars. DoD cross-cloud organization-relationship limits remain.</li>
+          </ul>
+          <h4>3. Tenant ownership, operations, and exit</h4>
+          <p>Name the tenant operator, delegated administrators, project and data owners, and legal custodian. Assign responsibility for emergency access, retention, eDiscovery, incident response, support, cost allocation, partner offboarding, and final data disposition.</p>
+        </article>
+      </section>
+
+      <section id="decision" aria-labelledby="decision-title">
+            <span class="eyebrow accent">05 / Deployment decision</span>
+            <h2 id="decision-title">Deployment options and prerequisites</h2>
+            <p class="section-intro">Select a scenario for an existing or dedicated GCC High tenant. Results list prerequisites; they do not authorize deployment. For other hub clouds, use the <a href="#meet-me-tenant">placement comparison</a>. Selections stay on this page and reset on reload.</p>
+        <div class="decision-shell">
+          <form id="decision-form" class="card decision-form" aria-label="Architecture scenario">
+            <label for="scenario-cloud">Partner environment
+              <select id="scenario-cloud">
+                <option value="commercial">Commercial Microsoft 365</option><option value="gcc">Microsoft 365 GCC</option>
+                <option value="gcch">Microsoft 365 GCC High</option><option value="dod">Microsoft 365 DoD</option>
+                <option value="china">21Vianet / Azure China</option><option value="other">Other sovereign offering</option>
+              </select>
+            </label>
+            <label for="scenario-placement">Resource placement (GCC High)
+              <select id="scenario-placement">
+                <option value="existing">Project zone in the existing GCC High tenant</option>
+                <option value="hub">Dedicated GCC High meet-me tenant</option>
+              </select>
+            </label>
+            <div id="hub-identity-field" hidden>
+              <label for="scenario-hub-identity">Meet-me tenant identity model
+                <select id="scenario-hub-identity">
+                  <option value="unknown">Not yet selected</option>
+                  <option value="guest">B2B guests using approved home identities</option>
+                  <option value="native">Separately governed native hub accounts</option>
+                </select>
+              </label>
+            </div>
+            <label for="scenario-data">Information-handling context
+              <select id="scenario-data">
+                <option value="unknown">Not yet classified / approved</option>
+                <option value="released">Public or explicitly approved for this destination</option>
+                <option value="controlled">Internal / FCI / CUI with a defined handling boundary</option>
+                <option value="export">Export-controlled or other specially restricted information</option>
+              </select>
+            </label>
+            <label for="scenario-eligibility">Intended recipients' eligibility
+              <select id="scenario-eligibility">
+                <option value="unknown">Not yet verified for this information and purpose</option>
+                <option value="approved">Customer has verified eligibility for this scope</option>
+                <option value="disallowed">One or more intended recipients are not authorized</option>
+              </select>
+            </label>
+            <label for="scenario-need">Primary collaboration need
+              <select id="scenario-need">
+                <option value="workspace">Persistent project / channels</option>
+                <option value="meeting">Meetings only</option>
+                <option value="files">File sharing and coauthoring</option>
+                <option value="apps">Customer-hosted application access</option>
+                <option value="transfer">Transfer a copy to another environment</option>
+                <option value="mail">Email, address discovery, and scheduling</option>
+              </select>
+            </label>
+            <button type="reset" class="no-print">Reset scenario</button>
+          </form>
+          <div class="card decision-result" role="status" aria-live="polite" aria-atomic="true">
+            <span class="eyebrow accent" id="decision-posture">Deployment on hold</span>
+            <h3 id="decision-route">Confirm data handling and recipient eligibility</h3>
+            <p id="decision-summary"></p>
+            <ul id="decision-gates"></ul>
+            <p class="small muted" id="decision-caveat"></p>
+          </div>
+        </div>
+        <div class="decision-actions no-print">
+          <button type="button" id="export-brief" class="primary">Download decision brief (.json)</button>
+          <p class="live-message" id="export-status" role="status"></p>
+          <p class="small muted">The JSON includes the scenario, prerequisites, source references, and checklist selections.</p>
+        </div>
+      </section>
+
+      <section id="policies" aria-labelledby="policies-title">
+        <span class="eyebrow accent">06 / Policy model</span>
+        <h2 id="policies-title">Controls, enforcement points, and owners</h2>
+        <p class="section-intro">These are proposed controls, not product defaults or approved customer policy.</p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable policy model">
+          <table class="wide-table">
+            <thead><tr><th scope="col">Control layer</th><th scope="col">Proposed starting position</th><th scope="col">Enforcement &amp; owner</th><th scope="col">Important limitation</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Admission</th><td>Named sponsor, business purpose, verified partner tenant, information owner approval, recipient eligibility, and expiry before a resource grant.</td><td>Customer approval workflow; restricted guest inviters; organization-specific cross-tenant settings. Identity + information owner.</td><td>An allowed domain or tenant is not proof that each person is eligible.</td></tr>
+              <tr><th scope="row">Authentication</th><td>Require appropriate MFA. Trust home MFA/device claims only per vetted partner and tested use case; do not blanket-exempt external users.</td><td>Resource-tenant Conditional Access and inbound trust; Teams meeting connection. Identity + security.</td><td>Meeting users without guests have distinct CA behavior. Some guest device requirements need verified home-device trust. <a class="cite" href="#source-S01">S01</a><a class="cite" href="#source-S03">S03</a></td></tr>
+              <tr><th scope="row">Authorization</th><td>Explicit project team/site/app assignment; no core access, tenant roles, or self-service invitations by default.</td><td>Groups, Teams membership, SharePoint permissions, application roles and assignment. Workload owners.</td><td>The portal is bypassable as a UI. Direct links and existing grants must enforce the same outcome.</td></tr>
+              <tr><th scope="row">Information protection</th><td>Define customer label categories, sharing rules, DLP, retention, and approved encryption before admitting protected data.</td><td>GCC High-supported Purview and workload controls. Compliance + data owner.</td><td>Container labels do not automatically label every file. Coverage differs by feature, license, client, and encrypted-content path. <a class="cite" href="#source-S12">S12</a></td></tr>
+              <tr><th scope="row">Endpoints &amp; sessions</th><td>Permit only approved device/browser paths; restrict download/sync on unmanaged endpoints when supported and required.</td><td>Conditional Access, SharePoint access controls, supported endpoint/session controls. Endpoint + security.</td><td>Browser-only is not zero disclosure. Do not promise universal screenshot, print, offline, or clipboard prevention.</td></tr>
+              <tr><th scope="row">Meetings &amp; chat</th><td>Use authenticated participation for sensitive work; apply least-privilege presenting, lobby, chat, recording, transcription, and app settings.</td><td>Teams meeting/external-access/guest policies, host controls, retention and DLP where supported. Teams owner.</td><td>A meeting lobby is admission to a meeting, not approval of data release or admission to a workspace.</td></tr>
+              <tr><th scope="row">Mail &amp; directory</th><td>Allow only approved information to leave; minimize contact attributes and free/busy detail. No unrestricted forwarding.</td><td>Exchange transport and sharing policies, approved encryption, DLP, curated contacts. Messaging owner.</td><td>TLS secures a transport hop, not the recipient's eligibility. Free/busy subjects, locations, and directory attributes may be sensitive.</td></tr>
+              <tr><th scope="row">Lifecycle</th><td>Illustrative pilot: 30-day resource access with sponsor renewal, plus a 30-day review cycle. Customer must approve actual terms.</td><td>Available governance features or an auditable operational process. Sponsor + identity operations.</td><td>Verify governance availability/licensing. Account deletion is not a substitute for grant removal, session handling, or legal retention.</td></tr>
+              <tr><th scope="row">Evidence &amp; response</th><td>Correlate approval, identity, resource, and release events in an approved boundary; alert on unexpected partner, grant, and sharing changes.</td><td>Supported audit/sign-in/provisioning/workload logs and customer SIEM process. SOC + compliance.</td><td>Logs can contain sensitive metadata. Retention and event availability must be measured and licensed, not assumed.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="grid-2">
+          <div class="card"><h3>Conditions that block access or release</h3><p class="small">Deny the grant or hold the release if the recipient is unverified, the cloud pair is unsupported, approval is missing, a required control is unavailable, or inspection fails.</p></div>
+          <div class="card"><h3>Policy exceptions</h3><p class="small">Record the user, resource, compensating controls, approver, expiry, and supporting evidence. Scope exceptions to the specific grant; do not enable tenant-wide external access, anonymous links, or broad Conditional Access exclusions.</p></div>
+        </div>
+      </section>
+
+      <section id="playbooks" aria-labelledby="playbooks-title">
+        <div class="section-heading">
+          <div><span class="eyebrow accent">07 / Workload configuration</span><h2 id="playbooks-title">Workload configuration and acceptance tests</h2></div>
+          <button type="button" id="expand-playbooks" class="no-print" aria-pressed="false">Expand all playbooks</button>
+        </div>
+        <p class="section-intro">Configure identity first, but validate each workload independently. These are implementation sequences and acceptance expectations, not scripts to run against production.</p>
+        <details data-playbook open>
+          <summary><span class="playbook-number">01</span>Teams meetings with external participants</summary>
+          <div class="detail-content">
+            <div class="grid-2">
+              <div><h4>Use the minimum access path</h4><ul>
+                <li>Prefer authenticated cross-cloud meeting connections for meetings without persistent access. Both organizations configure the relevant connection and directions.</li>
+                <li>If the attendee already has a guest object, Microsoft's meeting guidance says they must join using the guest account, not the no-guest authenticated connection.</li>
+                <li>Anonymous join is a distinct option, not the default recommendation for sensitive collaboration; a display name is not verified identity.</li>
+              </ul></div>
+              <div><h4>Teams policies and sign-in tests</h4><ul>
+                <li>Approve the host environment and information category; configure lobby bypass, presenters, screen sharing, chat, recording, transcription, and apps accordingly.</li>
+                <li>Test host CA with scoped home-tenant MFA trust. A documented failure is <code>AADSTS90072</code>; do not solve it with a blanket external-user MFA exemption.</li>
+                <li>Test approved desktop, browser, mobile, and VDI paths. SlimCore-optimized VDI has support; WebRTC-optimized cross-cloud meetings do not.</li>
+              </ul></div>
+            </div>
+            <p><strong>Acceptance:</strong> approved users join with the intended verified identity and only the permitted meeting functions; unknown or disallowed identities cannot take the sensitive path. Test a new non-guest and an existing guest separately.</p>
+            <p class="small muted">Government-to-China authenticated connections are not supported. Meeting capability does not imply channel or file access. <a class="cite" href="#source-S02">S02</a><a class="cite" href="#source-S03">S03</a></p>
+          </div>
+        </details>
+        <details data-playbook>
+          <summary><span class="playbook-number">02</span>Teams chat and calling across organizations</summary>
+          <div class="detail-content">
+            <h4>Separate federation from guest collaboration</h4>
+            <ul>
+              <li><strong>External access:</strong> enable the approved domains and relevant user policies on both sides. Commercial/GCC/GCC High/DoD cross-M365-cloud chat is text-only under the cited chat matrix. No rich chat or file-sharing parity should be assumed.</li>
+              <li><strong>Guest access:</strong> cross-cloud guests can use the host organization's chat/call/channel experience after switching to the resource-tenant guest context. Microsoft describes audio/video, screen sharing, and channel files; do not infer that guest 1:1/group chat supports file attachments.</li>
+              <li><strong>Calling:</strong> test the precise required voice path. Guest calling, cross-cloud federated calling, and PSTN/dial-in are different scenarios. Do not infer direct federated voice parity from a text-chat result. GCC High PSTN/audio conferencing has Direct Routing and licensing considerations.</li>
+            </ul>
+            <p><strong>Acceptance:</strong> record the observed chat type, search address (email versus UPN/SIP), calling mode, client, and allowlist behavior. Test blocked domains and external unmanaged consumer accounts; do not silently fall back to anonymous or personal identities.</p>
+            <p class="small muted">Federation policy is independent of the B2B guest invitation. <a class="cite" href="#source-S04">S04</a><a class="cite" href="#source-S05">S05</a><a class="cite" href="#source-S14">S14</a><a class="cite" href="#source-S15">S15</a></p>
+          </div>
+        </details>
+        <details data-playbook>
+          <summary><span class="playbook-number">03</span>Persistent Teams channels with external collaborators</summary>
+          <div class="detail-content">
+            <ul>
+              <li>Create a dedicated project team hosted in GCC High. Use standard channels, or private channels where their membership and supported behavior meet the need; guests require the appropriate team/channel membership.</li>
+              <li>Use B2B <strong>Guest</strong> user type for cross-cloud Teams. External Member accounts are not supported by the cross-cloud guest guidance. Do not map synchronized users to Member merely to hide the &ldquo;Guest&rdquo; suffix.</li>
+              <li>Guests can see the standard channels of their team. Do not place separate partner projects or internal-only work in other standard channels of the same team.</li>
+              <li>Document tenant/profile switching and resource-specific links. Do not promise a single merged Teams experience.</li>
+              <li><strong>Do not build on shared channels:</strong> the Teams service description marks them unavailable for GCC High/DoD; direct connect is also unsupported between different Azure clouds. Shared-channel app documentation is not proof of service availability.</li>
+            </ul>
+            <p><strong>Lifecycle option:</strong> current Entra documentation describes cross-cloud user synchronization between Azure commercial and Government in both directions. It is not content sync or group sync across clouds, and it does not grant application membership. Validate release status and customer eligibility; each synchronized source user needs Entra ID Governance or Entra Suite under the cited requirements. Explicitly map the intended user type to Guest for this Teams scenario, and prove deprovisioning. Do not use a blanket directory mirror.</p>
+            <p><strong>Acceptance:</strong> approved guests reach only their project, cannot discover/open unrelated core content, and lose the relevant grants when sponsorship ends. Prove that the provisioning mapping does not accidentally create an external Member.</p>
+            <p class="small muted"><a class="cite" href="#source-S01">S01</a><a class="cite" href="#source-S02">S02</a><a class="cite" href="#source-S05">S05</a><a class="cite" href="#source-S09">S09</a></p>
+          </div>
+        </details>
+        <details data-playbook>
+          <summary><span class="playbook-number">04</span>SharePoint / OneDrive sharing and coauthoring</summary>
+          <div class="detail-content">
+            <div class="callout">
+              <strong>Resolve a documentation mismatch before committing to this route.</strong>
+              <p>Entra cross-cloud guidance explicitly includes SharePoint sites, documents, and files, and Microsoft's cross-cloud M365 guidance describes coauthoring. However, the GCC High service description still says GCC High users can share only with other GCC High organizations. Treat cross-environment file collaboration as a tenant pilot and Microsoft confirmation gate, not a guaranteed entitlement. <a class="cite" href="#source-S01">S01</a><a class="cite" href="#source-S07">S07</a><a class="cite" href="#source-S14">S14</a></p>
+            </div>
+            <ul>
+              <li>Use a dedicated project site as the authoritative workspace rather than a departing employee's personal OneDrive. Align tenant, site, group, Entra, and label policies; the most restrictive applicable controls can block sharing.</li>
+              <li>Verify the tenant's actual SharePoint/OneDrive B2B integration state. Commercial integration and OTP changes documented for 2026 must not be blindly applied to GCC High. Do not assume every environment exposes the same toggle.</li>
+              <li>Prefer authenticated, specific-recipient sharing; disable anonymous links for sensitive project scopes. Invite cross-cloud Entra users using their home UPN as required by the cross-cloud identity guidance.</li>
+              <li>Test web coauthoring, desktop Office, protected/encrypted documents, OneDrive sync, download restrictions, labels, link forwarding, and revocation as separate behaviors. Web sharing success does not prove cross-cloud sync-client support.</li>
+            </ul>
+            <p><strong>Acceptance:</strong> the exact cloud pair, recipient, file type, encryption, and client combination works under approved policy; the same link fails for an unintended recipient and after effective revocation. Record unavoidable endpoint copies and offline behavior.</p>
+            <p class="small muted"><a class="cite" href="#source-S01">S01</a><a class="cite" href="#source-S06">S06</a><a class="cite" href="#source-S07">S07</a><a class="cite" href="#source-S12">S12</a></p>
+          </div>
+        </details>
+        <details data-playbook>
+          <summary><span class="playbook-number">05</span>Access to customer-hosted applications or portals</summary>
+          <div class="detail-content">
+            <ul>
+              <li>Where documented for the pair, use B2B guests to access an assigned application in the resource tenant. Validate the application's own cloud support; Entra B2B does not make every SaaS or Power Platform service cross-cloud capable.</li>
+              <li>Register and host the government-side application in its intended approved environment. Use the correct cloud-specific authority, API endpoints, and SDK configuration; validate token issuer, audience, tenant context, app roles, and resource authorization.</li>
+              <li>For GCC High's Entra/Azure Government context, the national-cloud authority is <code>https://login.microsoftonline.us</code>; the GCC High endpoint list includes <code>graph.microsoft.us</code>. A commercial app registration/token must not simply be reused as though clouds were interchangeable.</li>
+              <li>Keep the request portal thin: intake, approval status, resource catalog, expiry, and evidence links. Enforce access at the app/API and destination workload, even when users bypass the landing page.</li>
+              <li>Use stable identity mappings, not email suffix as authorization. Put secrets, audit payloads, malware scanning, support tooling, and application telemetry inside approved boundaries.</li>
+            </ul>
+            <p><strong>Acceptance:</strong> an approved guest receives only assigned app capabilities; wrong issuer/audience, unassigned user, unauthorized object access, and direct API calls are denied. A portal approval alone cannot unlock an unrelated Microsoft 365 resource.</p>
+            <p class="small muted"><a class="cite" href="#source-S01">S01</a><a class="cite" href="#source-S11">S11</a><a class="cite" href="#source-S13">S13</a></p>
+          </div>
+        </details>
+        <details data-playbook>
+          <summary><span class="playbook-number">06</span>Controlled exchange of files between environments</summary>
+          <div class="detail-content">
+            <h4>File release workflow</h4>
+            <ol>
+              <li><strong>Authorize:</strong> establish source/destination boundaries, permitted information categories, eligible recipients, legal/program authority, and allowed direction. An unsupported B2B route does not authorize an alternative transfer.</li>
+              <li><strong>Stage:</strong> place incoming files in restricted quarantine within an environment authorized for that information. Record source, requester, classification, destination, and integrity hash; do not expose uninspected uploads to collaborators.</li>
+              <li><strong>Inspect:</strong> validate type and content, malware, embedded objects/macros, labels, and required sanitization. Encrypted/uninspectable files stay held unless the approved process provides an inspection route. Do not send sensitive samples to an unapproved scanner.</li>
+              <li><strong>Approve:</strong> apply a documented release decision. A proposed two-person review for restricted releases is a customer design choice, not a built-in GCC High feature. Redaction or relabeling alone does not establish decontrol authority.</li>
+              <li><strong>Deliver and reconcile:</strong> use approved transport and destination identity, verify integrity/receipt, preserve approval and transfer evidence, and apply retention. Hold on inspection errors, missing approvals, or destination changes.</li>
+            </ol>
+            <p><strong>Product posture:</strong> this is a solution pattern, not a claim that Microsoft 365 includes a native accredited cross-domain guard. Select MFT, custom Azure Government services, or a program-approved cross-domain solution only after service availability and authorization review. Never imply that a reverse proxy, VNet peering, or a data diode by itself satisfies content-release obligations.</p>
+            <p><strong>Acceptance:</strong> blocked content, uninspectable content, wrong recipients, missing approvals, and altered destinations remain held; a permitted transfer produces a verifiable approval-to-receipt chain without leaking payloads to unapproved logs or tools.</p>
+          </div>
+        </details>
+        <details data-playbook>
+          <summary><span class="playbook-number">07</span>Global Address List, email, and calendar availability</summary>
+          <div class="detail-content">
+            <div class="grid-2">
+              <div><h4>Email is its own lane</h4><p>Design permitted sender/recipient paths, transport protection, anti-spoofing, DLP, encryption compatibility, and retention. A B2B invitation is not required merely to exchange ordinary external mail and does not authorize sensitive attachments or forwarding.</p><h4>GAL is curated publication</h4><p>Guests are not visible in GAL by default in the cited cross-cloud guidance. Consider approved guest visibility or managed mail contacts, with minimal attributes, authoritative ownership, matching/deduplication, updates, and deletion rules. Test Exchange recipient materialization and Outlook address book refresh. This is not a shared mailbox, unified identity, or automatic full GAL merge.</p></div>
+              <div><h4>Free/busy is separate again</h4><p>GCC High can establish Exchange organization relationships with commercial and GCC according to the Exchange-specific documentation. Use the correct remote-cloud configuration, reciprocal configuration for two-way sharing, and the minimum approved detail, usually availability-only as a design starting point.</p><p><strong>DoD exception:</strong> that documentation explicitly does not support organization relationships between DoD and other clouds. Do not infer support from GCC High/DoD sharing the Azure Government identity cloud, or use a generic cross-cloud whitepaper to override this restriction.</p></div>
+            </div>
+            <p><strong>Acceptance:</strong> approved mail is delivered under the intended protection, prohibited release is blocked, contact updates/removal reconcile without duplicate recipients, and only the approved calendar detail is visible for supported pairs. Document Outlook/GAL propagation separately from identity provisioning.</p>
+            <p class="small muted">Do not turn on subject/location sharing without information owner approval. <a class="cite" href="#source-S08">S08</a><a class="cite" href="#source-S12">S12</a><a class="cite" href="#source-S14">S14</a></p>
+          </div>
+        </details>
+      </section>
+
+      <section id="delivery" aria-labelledby="delivery-title">
+        <span class="eyebrow accent">08 / Pilot and licensing</span>
+        <h2 id="delivery-title">Pilot phases and exit criteria</h2>
+        <p class="section-intro">Begin with synthetic data or data approved for release. Complete each phase's exit criteria before expanding scope.</p>
+        <ol class="roadmap">
+          <li><h3>Agree the information and authorization boundary</h3><p><strong>Owners:</strong> customer sponsor, information owner, legal/export authority, security architect.</p><p><strong>Deliver:</strong> cloud/tenant inventory, P2 existing-tenant versus P4 meet-me placement decision, information-flow map, eligible-user criteria, authorized endpoints, allowed directions, and success criteria. For P4, agree the operator, identity model, custody, funding, and exit charter.</p><p><strong>Exit:</strong> written approval for the pilot scope; unresolved handling questions remain excluded.</p></li>
+          <li><h3>Test authentication and meeting admission</h3><p><strong>Owners:</strong> resource tenant operator, home-tenant admins, Teams owner, security team.</p><p><strong>Deliver:</strong> scoped B2B settings or approved native accounts, test identities, Conditional Access results, approved network/client configurations, and a recovery procedure.</p><p><strong>Exit:</strong> the approved user joins under the required MFA policy; disallowed users and unconfigured identity paths are denied. Hub participation grants no production access.</p></li>
+          <li><h3>Test a project workspace</h3><p><strong>Owners:</strong> Teams, SharePoint, identity, and compliance owners.</p><p><strong>Deliver:</strong> dedicated team and site, Guest mapping where applicable, approved labels and sharing settings, onboarding instructions, and file-sharing support confirmation where required.</p><p><strong>Exit:</strong> coauthoring works on approved clients; unauthorized users cannot open direct links or access internal resources.</p></li>
+          <li><h3>Test application, mail, and file release controls</h3><p><strong>Owners:</strong> application, messaging, integration, and information-release owners.</p><p><strong>Deliver:</strong> scoped app roles, approved contacts, permitted mail and free/busy configurations, and an approved release workflow if a copy is required.</p><p><strong>Exit:</strong> record acceptance results separately for each workload. Exclude unsupported pairs.</p></li>
+          <li><h3>Verify operational readiness</h3><p><strong>Owners:</strong> service owner, SOC, identity operations, customer sponsor.</p><p><strong>Deliver:</strong> monitoring, access expiry and review, incident procedures, measured revocation times, retention settings, support escalation, and workload runbooks.</p><p><strong>Exit:</strong> confirm ownership and funding. Rehearse onboarding, offboarding, outages, and release failures before automating those procedures.</p></li>
+        </ol>
+        <h3>License requirements and cost drivers</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">Component</th><th scope="col">Validate before procurement</th><th scope="col">Main cost drivers</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Identity &amp; governance</th><td>Guest/external identity terms, Conditional Access, reviews, entitlement features, and national-cloud availability. Cross-cloud sync requires Entra ID Governance or Entra Suite per synchronized source user in the cited requirements; do not budget it as P1-only. <a class="cite" href="#source-S09">S09</a></td><td>Users in scope, source licenses, governance capability, operational reviews.</td></tr>
+              <tr><th scope="row">Microsoft 365 workloads</th><td>Customer's GCC High SKUs, guest use rights, required SharePoint/Teams/Purview features, partner eligibility, and client support. A roadmap entry is not tenant enablement.</td><td>Internal/native accounts, storage, protection/audit tiers, support and administration.</td></tr>
+              <tr><th scope="row">Dedicated meet-me tenant</th><td>New tenant/operator eligibility, its own service entitlements, native hub-user licenses where used, guest terms, security/audit/retention capabilities, and data-custody/support responsibilities. Do not assume production licenses or controls carry over automatically.</td><td>Second-tenant administration, native account lifecycle, storage, security tools, audit/retention, support, and customer/partner cost allocation.</td></tr>
+              <tr><th scope="row">Voice &amp; conferencing</th><td>Exact Teams Phone/audio-conferencing scenario, Direct Routing, carrier/SBC, and government-cloud support. <a class="cite" href="#source-S05">S05</a><a class="cite" href="#source-S07">S07</a></td><td>Voice users, conferencing needs, carrier, SBC and operations.</td></tr>
+              <tr><th scope="row">Portal, release &amp; evidence</th><td>Approved service regions and SKUs, legal/accreditation boundary, log handling, selected transfer product, and support model. These are separate solution components, not included simply by enabling B2B.</td><td>Engineering, authorized hosting, inspection/transfer volume, log ingestion/retention, accreditation and support.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="small muted">Before estimating cost, confirm user count, traffic, retention, license terms, and approved products with the customer and Microsoft's account team.</p>
+      </section>
+
+      <section id="assurance" aria-labelledby="assurance-title">
+        <span class="eyebrow accent">09 / Validation and operations</span>
+        <h2 id="assurance-title">Acceptance evidence and operational procedures</h2>
+        <p class="section-intro">Record allowed and denied cases for each in-scope cloud pair, direction, identity type, client, and feature. The checklist does not execute tests.</p>
+        <div class="card">
+          <div class="section-heading"><h3>Proposed pilot evidence register</h3><span id="check-count" class="small" role="status">0 of 15 evidence items noted</span></div>
+          <progress id="check-progress" value="0" max="15" aria-label="Pilot evidence items noted"></progress>
+          <p class="small muted">Check an item after recording evidence in the customer's approved system. Download the decision brief to save selections before reloading.</p>
+        </div>
+        <div class="checks" id="evidence-checks">
+          <label class="check"><input type="checkbox" value="authority"><span><strong>Information and recipient authority</strong><span>Approved category, purpose, eligibility, endpoint, destination, and direction recorded.</span></span></label>
+          <label class="check"><input type="checkbox" value="tenant-trust"><span><strong>Tenant-specific trust</strong><span>Both sides' relevant settings captured; unknown tenant and unapproved user denied.</span></span></label>
+          <label class="check"><input type="checkbox" value="hub-isolation"><span><strong>Meet-me boundary, when selected</strong><span>Every home-to-hub leg or native-account lifecycle tested; no implicit production access; operator, custody, licensing, and exit obligations recorded.</span></span></label>
+          <label class="check"><input type="checkbox" value="authentication"><span><strong>MFA and identity behavior</strong><span>Home UPN/redemption, mismatched mail/UPN, guest/non-guest meeting paths, and CA failures tested.</span></span></label>
+          <label class="check"><input type="checkbox" value="clients"><span><strong>Network and client coverage</strong><span>Approved browser, desktop, mobile, VDI, DNS/media, and cloud-specific endpoints tested.</span></span></label>
+          <label class="check"><input type="checkbox" value="resource-isolation"><span><strong>Direct-link and core isolation</strong><span>Assigned resource works; unrelated sites, teams, apps, APIs, and old links do not grant access.</span></span></label>
+          <label class="check"><input type="checkbox" value="meeting-chat"><span><strong>Meeting, chat, and voice scope</strong><span>Recording, presenting, text-only federation, guest calling, and blocked domains match the approved design.</span></span></label>
+          <label class="check"><input type="checkbox" value="guest-channels"><span><strong>Guest and project membership</strong><span>Guest user type, channel visibility, profile switching, and no shared-channel dependency proven.</span></span></label>
+          <label class="check"><input type="checkbox" value="file-support"><span><strong>File-sharing support gate</strong><span>Exact pair confirmed; conflicting service guidance resolved with Microsoft where applicable.</span></span></label>
+          <label class="check"><input type="checkbox" value="file-controls"><span><strong>File and endpoint protection</strong><span>Specific-recipient links, forwarding, coauthoring, encrypted files, sync/download, DLP, and offline behavior tested.</span></span></label>
+          <label class="check"><input type="checkbox" value="application"><span><strong>Application authorization</strong><span>Issuer/audience, app assignment, object-level permissions, and direct API denial tested.</span></span></label>
+          <label class="check"><input type="checkbox" value="mail-directory"><span><strong>Mail, GAL, and free/busy</strong><span>Delivery/protection, prohibited release, contact reconciliation, minimum detail, and DoD exclusions verified.</span></span></label>
+          <label class="check"><input type="checkbox" value="release"><span><strong>Release failure modes</strong><span>Missing approval, malware, uninspectable files, altered destination, and transfer failure remain held.</span></span></label>
+          <label class="check"><input type="checkbox" value="revocation"><span><strong>Revocation and lifecycle</strong><span>Measure elapsed time from removal to denied new/active access against a customer-agreed objective; document cached copies.</span></span></label>
+          <label class="check"><input type="checkbox" value="audit-operations"><span><strong>Evidence, retention, and response</strong><span>Approval-to-event correlation, audit retrieval, legal hold, partner compromise, outage, and recovery rehearsed.</span></span></label>
+        </div>
+        <h3>Monitoring, incident response, and recovery</h3>
+        <div class="grid-2">
+          <div class="card"><h4>Detect and contain</h4><p class="small">Alert on new/changed partner trust, unexpected guest/member conversions, high-risk grants, new anonymous/external links, unusual downloads, mail forwarding, and failed/changed release jobs where supported logs provide the events. Containment can include stopping a release queue, removing grants, blocking a specific relationship, and session revocation under an approved runbook.</p></div>
+          <div class="card"><h4>Preserve and recover</h4><p class="small">Retain necessary evidence before destructive cleanup. Document the inability to recall remote copies. Use approved support channels and sanitized diagnostic data: the GCC High service description cautions that support is not part of the service accreditation boundary. Restore trust only after the customer's security and information owners approve. <a class="cite" href="#source-S07">S07</a></p></div>
+        </div>
+        <div class="callout"><strong>Access and release rollback</strong><p>Stop new grants and transfers, remove resource grants, revoke applicable sessions, and disable the affected meeting, federation, or tenant relationships as approved. Before deleting objects or content, check legal holds, ownership, and evidence and records requirements. Record offline and external-tenant copies that remain.</p></div>
+      </section>
+
+      <section id="decisions" aria-labelledby="decisions-title">
+        <span class="eyebrow accent">10 / Unresolved customer decisions</span>
+        <h2 id="decisions-title">Open customer decisions</h2>
+        <p class="section-intro">The customer has confirmed workload scope only.</p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable open decisions">
+          <table class="wide-table">
+            <thead><tr><th scope="col">Decision</th><th scope="col">Needed input / accountable owner</th><th scope="col">Effect on architecture</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">D1 / Information categories</th><td>Public, internal, FCI, specific CUI categories, export controls, privacy/contract restrictions. Information owner + compliance.</td><td>Determines legal disclosure, destination, protection, and inspection requirements.</td></tr>
+              <tr><th scope="row">D2 / Actual partners</th><td>Named product/cloud, verified tenant IDs, domains, and partner admin cooperation. Identity + partner owner.</td><td>Determines supported pair, trust configuration, feature availability, and support escalation.</td></tr>
+              <tr><th scope="row">D3 / Recipient eligibility</th><td>Approved individuals, vetting evidence, allowed purpose/location, export/program authorization. Security + legal/export authority.</td><td>Determines who may view content, not merely who can authenticate.</td></tr>
+              <tr><th scope="row">D4 / Data destinations</th><td>Existing-tenant zone versus meet-me hub, hub cloud, authoritative host, inbound/outbound directions, approved endpoints, download/print/sync, recordings. Data + endpoint owners.</td><td>Determines placement, workspace versus release lane, and residual copy risks. A new tenant is a new data destination.</td></tr>
+              <tr><th scope="row">D5 / Trust and UX</th><td>B2B guests versus native hub accounts, acceptable home MFA/device evidence, guest switching, anonymous restrictions, admin/recovery isolation. Identity + security.</td><td>Determines resource versus identity isolation and viable CA/session/client paths; native accounts require their own eligibility and licensing, not a policy bypass.</td></tr>
+              <tr><th scope="row">D6 / Scale and lifecycle</th><td>Partners/users/projects, onboarding volume, expiry, review, sponsor SLAs. Service owner.</td><td>Determines manual invitation versus governed provisioning, support capacity, and operational objectives.</td></tr>
+              <tr><th scope="row">D7 / Tenant readiness</th><td>Cloud features, SKUs, supported clients, file-sharing clarification, sync release status. Workload owners + Microsoft account/support team.</td><td>Determines which candidate patterns can actually be supported in production.</td></tr>
+              <tr><th scope="row">D8 / Authorization and evidence</th><td>Applicable SSP/ATO/contract/CMMC obligations, release authority, retention/hold, audit access, incident process. Authorizing/compliance authority.</td><td>Determines acceptance, inherited versus customer controls, and boundary documentation. Cloud choice alone is not certification.</td></tr>
+              <tr><th scope="row">D9 / Delivery ownership</th><td>Budget, named tenant operator, data/legal custodian, support, eDiscovery/retention, partner exit, pilot priorities, acceptance authority, target dates. Customer sponsor + CSA.</td><td>Determines phased scope, whether a separate meet-me or release platform is justified, and who operates and closes it.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="sources" aria-labelledby="sources-title">
+        <span class="eyebrow accent">11 / Evidence register</span>
+        <h2 id="sources-title">Microsoft documentation and support limits</h2>
+        <p class="section-intro">First-party Microsoft documentation reviewed on <strong>02 December 2026</strong>. Facts are cited near the relevant claims; resource design, policy starting positions, and release workflow are architectural recommendations. No customer tenant has been inspected or validated.</p>
+        <div class="callout">
+          <strong>Conflicting or incomplete support documentation</strong>
+          <p><strong>Files:</strong> general GCC High service wording conflicts with cross-cloud B2B/workload guidance; require tenant evidence and Microsoft confirmation for cross-environment sharing. <strong>Synchronization:</strong> the M365 cross-cloud overview retains a dated August 2025 preview note, while current Entra overview/configuration documentation describes supported cloud pairs. Confirm release status and applicability for the intended tenant; this guide does not assert universal GA. <strong>Shared channels:</strong> use the service availability table and cross-cloud direct-connect restriction, not an app-capability article, as the baseline. <strong>DoD free/busy:</strong> the Exchange-specific prohibition takes precedence over generic collaboration examples.</p>
+        </div>
+        <ul class="source-list">
+          <li id="source-S01"><span class="source-id">S01</span><div><a href="https://learn.microsoft.com/en-us/entra/external-id/cross-cloud-settings" target="_blank" rel="noopener noreferrer">Enable B2B collaboration across Microsoft clouds</a><small>Mutual cloud/tenant configuration, UPN invitations, supported SharePoint/app scenarios, CA trust, login-hint behavior, and no cross-Azure-cloud direct connect.</small></div></li>
+          <li id="source-S02"><span class="source-id">S02</span><div><a href="https://learn.microsoft.com/en-us/microsoftteams/collaborate-guests-cross-cloud" target="_blank" rel="noopener noreferrer">Collaborate with guests from other Microsoft 365 cloud environments</a><small>Cloud mapping, bilateral guest setup, Guest rather than Member user type, Government/China restriction, and client prerequisites.</small></div></li>
+          <li id="source-S03"><span class="source-id">S03</span><div><a href="https://learn.microsoft.com/en-us/microsoftteams/cross-cloud-meetings" target="_blank" rel="noopener noreferrer">Meet with people in other Microsoft 365 cloud environments</a><small>Authenticated meeting connections, guest-account precedence, directionality, MFA/CA caveat, network and VDI considerations.</small></div></li>
+          <li id="source-S04"><span class="source-id">S04</span><div><a href="https://learn.microsoft.com/en-us/microsoftteams/native-chat-for-external-users" target="_blank" rel="noopener noreferrer">Teams chat experience outside the organization</a><small>Native versus text-only chat matrix for Commercial, GCC, GCC High, and DoD.</small></div></li>
+          <li id="source-S05"><span class="source-id">S05</span><div><a href="https://learn.microsoft.com/en-us/office365/servicedescriptions/teams-service-description" target="_blank" rel="noopener noreferrer">Microsoft Teams service description</a><small>Standard/private channel availability, shared channels marked No for GCC High/DoD, and voice/conferencing caveats.</small></div></li>
+          <li id="source-S06"><span class="source-id">S06</span><div><a href="https://learn.microsoft.com/en-us/sharepoint/sharepoint-azureb2b-integration" target="_blank" rel="noopener noreferrer">SharePoint and OneDrive integration with Microsoft Entra B2B</a><small>Integration and restrictive-policy behavior; commercial-specific 2026 integration/OTP changes must not be generalized to GCC High.</small></div></li>
+          <li id="source-S07"><span class="source-id">S07</span><div><a href="https://learn.microsoft.com/en-us/office365/servicedescriptions/office-365-platform-service-description/office-365-us-government/gcc-high-and-dod" target="_blank" rel="noopener noreferrer">Office 365 GCC High and DoD</a><small>Environment eligibility/compliance context, voice distinctions, conflicting file-sharing wording, and support-boundary caution.</small></div></li>
+          <li id="source-S08"><span class="source-id">S08</span><div><a href="https://learn.microsoft.com/en-us/exchange/sharing/organization-relationships/create-an-organization-relationship" target="_blank" rel="noopener noreferrer">Create an organization relationship in Exchange Online</a><small>GCC High to commercial/GCC free/busy, remote-cloud parameters, and unsupported organization relationships between DoD and other clouds.</small></div></li>
+          <li id="source-S09"><span class="source-id">S09</span><div><a href="https://learn.microsoft.com/en-us/entra/identity/multi-tenant-organizations/cross-tenant-synchronization-overview" target="_blank" rel="noopener noreferrer">Cross-tenant and cross-cloud synchronization overview</a><small>Supported user-sync cloud pairs, user type, source Governance/Suite licensing for cross-cloud sync, and no cross-cloud group synchronization.</small></div></li>
+          <li id="source-S10"><span class="source-id">S10</span><div><a href="https://learn.microsoft.com/en-us/entra/external-id/b2b-government-national-clouds" target="_blank" rel="noopener noreferrer">Microsoft Entra B2B in government and national clouds</a><small>National-cloud isolation, Azure Government B2B prerequisites, and mutual cross-cloud collaboration.</small></div></li>
+          <li id="source-S11"><span class="source-id">S11</span><div><a href="https://learn.microsoft.com/en-us/entra/identity-platform/authentication-national-cloud" target="_blank" rel="noopener noreferrer">Microsoft identity platform national clouds</a><small>Cloud-specific app registrations, authorities, endpoints, and feature availability.</small></div></li>
+          <li id="source-S12"><span class="source-id">S12</span><div><a href="https://learn.microsoft.com/en-us/office365/servicedescriptions/microsoft-365-service-descriptions/microsoft-365-tenantlevel-services-licensing-guidance/plan-for-microsoft-purview-gcc-high-deployments" target="_blank" rel="noopener noreferrer">Plan for Microsoft Purview GCC High deployments</a><small>GCC High-specific information protection, DLP, audit, retention, and eDiscovery feature availability; status is subject to change.</small></div></li>
+          <li id="source-S13"><span class="source-id">S13</span><div><a href="https://learn.microsoft.com/en-us/microsoft-365/enterprise/microsoft-365-u-s-government-gcc-high-endpoints" target="_blank" rel="noopener noreferrer">Microsoft 365 U.S. Government GCC High endpoints</a><small>Network and cloud-specific service endpoints. Consume the maintained endpoint service rather than hard-coding this guide as a firewall allowlist.</small></div></li>
+          <li id="source-S14"><span class="source-id">S14</span><div><a href="https://learn.microsoft.com/en-us/microsoft-365/enterprise/cross-cloud-collaboration?view=o365-worldwide" target="_blank" rel="noopener noreferrer">Cross-cloud collaboration with Microsoft 365</a><small>Workload synthesis, guest experience, text-only external chat, SharePoint coauthoring, guest GAL visibility, and independent free/busy configuration. Generic examples do not override cloud-specific restrictions.</small></div></li>
+          <li id="source-S15"><span class="source-id">S15</span><div><a href="https://learn.microsoft.com/en-us/microsoftteams/manage-external-access" target="_blank" rel="noopener noreferrer">Manage external meetings and chat with Microsoft identities</a><small>Federation/domain and user policies, reciprocal settings, and government restrictions for unmanaged consumer identities.</small></div></li>
+          <li id="source-S16"><span class="source-id">S16</span><div><a href="https://learn.microsoft.com/en-us/entra/identity/multi-tenant-organizations/cross-tenant-synchronization-configure?pivots=cross-cloud-synchronization" target="_blank" rel="noopener noreferrer">Configure cross-cloud synchronization</a><small>Cloud settings, source/target configuration, license prerequisites, default Member mapping, and the need to select the correct target user type.</small></div></li>
+          <li id="source-S17"><span class="source-id">S17</span><div><a href="https://learn.microsoft.com/en-us/entra/architecture/secure-multiple-tenants" target="_blank" rel="noopener noreferrer">Resource isolation with multiple tenants</a><small>Separate resource/configuration/admin boundaries, increased operational complexity, retained risks from external identities, and the distinction between resource isolation and independent identity isolation. Applying these principles to a meet-me collaboration hub is an architectural recommendation, not a new GCC High product feature.</small></div></li>
+        </ul>
+        <p class="small muted">Use current service descriptions, tenant Message Center, and Microsoft account/support confirmation for production commitments. This guidance does not establish export authorization, CMMC certification, an ATO, a classified-system connection, or an accredited cross-domain solution.</p>
+      </section>
+      <footer class="footer">
+        <div class="footer-brand">
+          <img class="microsoft-logo" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAANgAAAAuCAYAAABK69fpAAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAAyhpVFh0WE1MOmNvbS5hZG9iZS54bXAAAAAAADw/eHBhY2tldCBiZWdpbj0i77u/IiBpZD0iVzVNME1wQ2VoaUh6cmVTek5UY3prYzlkIj8+IDx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9IkFkb2JlIFhNUCBDb3JlIDUuNi1jMTMyIDc5LjE1OTI4NCwgMjAxNi8wNC8xOS0xMzoxMzo0MCAgICAgICAgIj4gPHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj4gPHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iIHhtbG5zOnN0UmVmPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvc1R5cGUvUmVzb3VyY2VSZWYjIiB4bWxuczp4bXA9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8iIHhtcE1NOkRvY3VtZW50SUQ9InhtcC5kaWQ6QTAwQkM2Mzk4NDBBMTFFNjhDQkVCOTdDMjE1NkM3RkQiIHhtcE1NOkluc3RhbmNlSUQ9InhtcC5paWQ6QTAwQkM2Mzg4NDBBMTFFNjhDQkVCOTdDMjE1NkM3RkQiIHhtcDpDcmVhdG9yVG9vbD0iQWRvYmUgUGhvdG9zaG9wIENDIDIwMTUuNSAoV2luZG93cykiPiA8eG1wTU06RGVyaXZlZEZyb20gc3RSZWY6aW5zdGFuY2VJRD0ieG1wLmlpZDpBMkM5MzFBNDcwQTExMUU2QUVERkExNDU3ODU1M0I3QiIgc3RSZWY6ZG9jdW1lbnRJRD0ieG1wLmRpZDpBMkM5MzFBNTcwQTExMUU2QUVERkExNDU3ODU1M0I3QiIvPiA8L3JkZjpEZXNjcmlwdGlvbj4gPC9yZGY6UkRGPiA8L3g6eG1wbWV0YT4gPD94cGFja2V0IGVuZD0iciI/PgQJy/MAAAxESURBVHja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" width="216" height="46" alt="Microsoft">
+          <span>GCC High cross-cloud collaboration architecture &middot; v1.1</span>
+        </div>
+        <a href="#overview">Back to overview &uarr;</a>
+        <div class="footer-notices" id="notices">
+          <h2>Trademarks, support, and licensing</h2>
+          <p>Microsoft and the Microsoft product names used here are trademarks of the Microsoft group of companies. The architecture icons are used under their published diagram-use terms. See the <a href="https://www.microsoft.com/en-us/legal/intellectualproperty/trademarks">Microsoft Trademark and Brand Guidelines</a>.</p>
+          <p>This draft is provided as-is, without warranty. It is not official Microsoft product documentation, a Microsoft support commitment, or authorization to deploy or release data.</p>
+          <p><a href="https://opensource.microsoft.com/">Microsoft Open Source</a> is a separate resource. This guide is not presented as a Microsoft Open Source release. This notice grants no open-source license to the guide, repository, or Microsoft brand assets.</p>
+        </div>
+      </footer>
+    </main>
+  </div>
+  <script>
+    (() => {
+      "use strict";
+      const reviewedOn = "2026-12-02";
+      const cloudNames = {
+        commercial: "Commercial Microsoft 365", gcc: "Microsoft 365 GCC", gcch: "Microsoft 365 GCC High",
+        dod: "Microsoft 365 DoD", china: "21Vianet / Azure China", other: "Other sovereign offering"
+      };
+      const capabilities = [
+        { id: "meetings", name: "Teams meetings", status: "documented", label: "Authenticated Teams meetings",
+          note: "Configure both organizations' meeting settings. Test host policy, MFA trust, and approved clients. Existing guests join with their guest account.",
+          sources: ["S02", "S03"] },
+        { id: "chat", name: "External Teams chat", status: "documented", label: "Text-only federation",
+          note: "Commercial/GCC to GCC High is text-only, not rich chat or file sharing. Both sides' federation/domain and user policies apply; B2B invitation is a separate mechanism.",
+          sources: ["S04", "S15"] },
+        { id: "calling", name: "Teams calling", status: "validate", label: "Validate the exact voice path",
+          note: "Guest-context calling is described; do not infer cross-cloud federated voice parity from chat. PSTN and dial-in are separate Direct Routing/licensing designs.",
+          sources: ["S02", "S05", "S14"] },
+        { id: "channels", name: "Persistent channels", status: "documented", label: "Guest-hosted team",
+          note: "Use a dedicated team with standard/private channels and B2B Guests. Profile switching is expected. Shared channels are not the GCC High baseline; no cross-Azure-cloud B2B direct connect.",
+          sources: ["S01", "S02", "S05"] },
+        { id: "files", name: "Files & coauthoring", status: "validate", label: "Pilot + support confirmation",
+          note: "Cross-cloud B2B/workload guidance describes file collaboration, but the GCC High service description conflicts. Confirm the exact pair; prove integration, specific-recipient links, protected files, clients, and download/sync controls.",
+          sources: ["S01", "S06", "S07", "S14"] },
+        { id: "apps", name: "Customer-hosted apps", status: "documented", label: "Assigned B2B application",
+          note: "B2B supports documented application scenarios. The application must support the cloud and guest path, resource-tenant authorization, correct authority/API endpoints, and required controls.",
+          sources: ["S01", "S11"] },
+        { id: "transfer", name: "Controlled file exchange", status: "validate", label: "Separate release solution",
+          note: "Design an authorized staging, inspection, approval, delivery, and evidence workflow. No automatic mirror or claim of a native accredited cross-domain guard.",
+          sources: [] },
+        { id: "email", name: "Email", status: "validate", label: "Independent transport policy",
+          note: "External mail does not require a B2B guest merely to route messages. Permitted content, transport/encryption, anti-spoofing, recipient eligibility, DLP, and forwarding need separate validation.",
+          sources: ["S12", "S14"] },
+        { id: "gal", name: "Global Address List", status: "validate", label: "Curated address publication",
+          note: "Guests are not visible in GAL by default. Validate approved guest visibility or managed mail contacts, privacy/minimal attributes, recipient materialization, reconciliation, and Outlook refresh. Not a full GAL merge.",
+          sources: ["S14"] },
+        { id: "calendar", name: "Calendar free/busy", status: "documented", label: "Scoped organization relationship",
+          note: "GCC High-to-commercial/GCC organization relationships are documented. Configure the correct cloud parameters and approved minimum detail; reciprocal setup is needed for two-way availability.",
+          sources: ["S08"] }
+      ];
+      const matrixCloud = document.getElementById("partner-cloud");
+      const scenarioCloud = document.getElementById("scenario-cloud");
+      const search = document.getElementById("capability-search");
+      const checkboxes = [...document.querySelectorAll('#evidence-checks input[type="checkbox"]')];
+      let decision = null;
+
+      function capabilityForCloud(item, cloud) {
+        const row = { ...item };
+        if (cloud === "gcch") {
+          if (item.id === "chat") {
+            row.label = "Native federation, if eligible";
+            row.note = "The GCC High-to-GCC High chat matrix lists native chat when the required Teams-only/coexistence conditions and both organizations' policies are met.";
+          }
+          if (item.id === "files") {
+            row.status = "documented";
+            row.label = "Same-environment guest sharing";
+            row.note = "The service description allows GCC High-to-GCC High sharing. Still validate B2B, site policy, permissions, protection, coauthoring, and approved clients.";
+          }
+          if (item.id === "channels") {
+            row.note = "Use approved B2B guests and a dedicated team with standard/private channels. The Teams service description marks shared channels unavailable in GCC High, even though these tenants share the Azure Government identity cloud.";
+          }
+          if (item.id === "calendar") {
+            row.note = "Use a scoped Exchange organization relationship and test the approved free/busy detail. It remains separate from B2B, GAL publication, and mail transport.";
+          }
+        }
+        if (cloud === "dod") {
+          if (item.id === "chat") row.note = "GCC High-to-DoD chat is text-only under the cited matrix, even though both use the Azure Government identity cloud. Both organizations' policies must permit it.";
+          if (["meetings", "channels", "apps", "files"].includes(item.id)) row.note += " DoD participation additionally requires the relevant program/tenant owner's approval; shared identity-cloud location is not workload or policy parity.";
+          if (item.id === "calendar") {
+            row.status = "blocked";
+            row.label = "No cross-cloud DoD OrgRel";
+            row.note = "Exchange documentation explicitly does not support organization relationships between DoD and other clouds. Do not infer free/busy support from generic guidance or a shared Azure Government identity cloud.";
+          }
+        }
+        if (cloud === "china" || cloud === "other") {
+          if (["meetings", "chat", "calling", "channels", "files", "apps", "calendar"].includes(item.id)) {
+            row.status = "blocked";
+            row.label = cloud === "china" ? "No documented native route here" : "Establish offering support first";
+            row.note = cloud === "china"
+              ? "Government-to-China B2B guest/authenticated meeting connections are not supported by the cited guidance. A Commercial-to-China example does not establish a GCC High path. No supported native route is asserted for this outcome; do not introduce a transit tenant to bypass the boundary."
+              : "The exact sovereign product, operator, identity cloud, workload, and supported GCC High pair have not been established. No native interoperability claim is made.";
+            row.sources = ["S01", "S02", "S03"];
+          }
+          if (item.id === "email") row.note = "Mail interoperability and delivery are not asserted for an unspecified sovereign offering. Establish the exact destination, permitted content, recipients, transport, encryption, and policy first; B2B limitations do not authorize mail release.";
+          if (item.id === "gal") row.note = "A curated contact is address metadata, not authenticated cross-cloud access. Validate mail routing, data minimization, recipient ownership, and authorization before publication; no directory federation is implied.";
+          if (item.id === "transfer") row.note = "Only consider a separately authorized transfer/release design. An unsupported native connection does not authorize moving data through a commercial transit tenant or another destination.";
+        }
+        return row;
+      }
+
+      function addCitations(cell, sources) {
+        const references = document.createElement("div");
+        sources.forEach(id => {
+          const link = document.createElement("a");
+          link.className = "cite";
+          link.href = "#source-" + id;
+          link.textContent = id;
+          link.setAttribute("aria-label", "Source " + id);
+          references.append(link);
+        });
+        if (!sources.length) {
+          const note = document.createElement("span");
+          note.className = "cell-note";
+          note.textContent = "Architectural recommendation; not a native product claim.";
+          references.append(note);
+        }
+        cell.append(references);
+      }
+
+      function renderMatrix() {
+        const cloud = matrixCloud.value;
+        const query = search.value.trim().toLowerCase();
+        const rows = capabilities.map(item => capabilityForCloud(item, cloud)).filter(item =>
+          [item.name, item.label, item.note, ...item.sources].join(" ").toLowerCase().includes(query));
+        const body = document.getElementById("capability-rows");
+        body.replaceChildren();
+        rows.forEach(item => {
+          const tr = document.createElement("tr");
+          tr.dataset.capability = item.id;
+          const name = document.createElement("th");
+          name.scope = "row";
+          name.textContent = item.name;
+          const route = document.createElement("td");
+          const badge = document.createElement("span");
+          badge.className = "status " + item.status;
+          badge.textContent = item.status === "documented" ? "DOCUMENTED ROUTE" : item.status === "blocked" ? "NO NATIVE ROUTE ASSERTED" : "VALIDATE / DESIGN";
+          const label = document.createElement("strong");
+          label.className = "cell-note";
+          label.textContent = item.label;
+          route.append(badge, label);
+          const note = document.createElement("td");
+          note.textContent = item.note;
+          addCitations(note, item.sources);
+          tr.append(name, route, note);
+          body.append(tr);
+        });
+        if (!rows.length) {
+          const tr = document.createElement("tr");
+          const cell = document.createElement("td");
+          cell.colSpan = 3;
+          cell.className = "empty-state";
+          cell.textContent = "No matching capability. Clear the search to see all outcomes.";
+          tr.append(cell);
+          body.append(tr);
+        }
+        document.getElementById("capability-caption").textContent = cloudNames[cloud] + " to GCC High";
+        document.getElementById("matrix-context").textContent = "Partner: " + cloudNames[cloud] + " / Resource: GCC High. Both directions and customer authorization must be evaluated separately.";
+        document.getElementById("matrix-count").textContent = rows.length + " of " + capabilities.length + " capability views shown.";
+      }
+
+      function calculateDecision() {
+        const cloud = scenarioCloud.value;
+        const information = document.getElementById("scenario-data").value;
+        const eligibility = document.getElementById("scenario-eligibility").value;
+        const need = document.getElementById("scenario-need").value;
+        const placement = document.getElementById("scenario-placement").value;
+        const hubIdentity = placement === "hub" ? document.getElementById("scenario-hub-identity").value : "not-applicable";
+        const nativeHub = placement === "hub" && hubIdentity === "native";
+        const routes = {
+          meeting: ["P1 / Authenticated Teams meetings", "Configure meeting admission without granting persistent workspace access."],
+          workspace: ["P2 / Project team and site", "Pilot a dedicated team and site with approved B2B Guests. Do not grant access to unrelated production resources."],
+          files: ["P2 / Project files in SharePoint", "Host the authoritative project copy in GCC High and test sharing and coauthoring for the selected cloud pair."],
+          apps: ["Application assignment", "Assign app roles in the resource tenant and use the authentication authority and API endpoints for the selected cloud."],
+          transfer: ["P3 / Approved file release", "Inspect content, obtain release approval, verify the destination, and record receipt."],
+          mail: ["Mail, GAL, and free/busy", "Configure mail transport, approved GAL entries, and calendar sharing separately."]
+        };
+        const candidate = placement === "hub"
+          ? ["P4 / Dedicated GCC High meet-me tenant", "Host only approved collaboration in a separate resource tenant. Workload path: " + routes[need][0] + ". The hub does not replace that path's controls or authorize moving production data."]
+          : routes[need];
+        const gates = [];
+        let posture = "Architecture candidate only";
+        let title = candidate[0];
+        if (information === "unknown") gates.push("Define information categories and approve the host, recipients, endpoints, and any destination before admitting sensitive information.");
+        if (eligibility === "unknown") gates.push("Verify each intended recipient's eligibility for the information, purpose, and program; authentication is not sufficient.");
+        if (eligibility === "disallowed") {
+          posture = "Do not grant or release";
+          title = "One or more recipients are not authorized";
+          gates.push("Exclude unauthorized recipients or obtain valid information-release authority through the customer's legal/program process. A different cloud or native account is not a workaround.");
+        } else if (information === "unknown" || eligibility === "unknown") {
+          posture = "Deployment on hold";
+          title = "Confirm data handling and recipient eligibility";
+        }
+        if (placement === "hub") {
+          gates.push("Approve the dedicated tenant's operator, GCC High eligibility, service entitlements, administrative separation, data/legal custody, retention/eDiscovery, support, cost allocation, and partner exit.");
+          if (hubIdentity === "unknown") {
+            gates.push("Choose B2B guest identities or separately governed native hub accounts before enabling access; a third tenant alone does not establish an identity boundary.");
+            if (information !== "unknown" && eligibility === "approved") {
+              posture = "Identity model required";
+              title = "Select B2B guests or native hub accounts";
+            }
+          } else if (nativeHub) {
+            gates.push("Separately authorize, provision, license, protect with MFA, and offboard native hub accounts. This is a new hub identity, not an enabled home-cloud federation or a workaround for recipient/data restrictions.");
+            gates.push("If independent identity isolation is required, assess admin identities, devices, credentials, recovery, automation, and remaining external trust; native end-user accounts alone do not prove isolation.");
+          } else {
+            gates.push("Configure and validate each home-to-hub B2B relationship independently, including customer staff from the production tenant. Trust is not transitive, and B2B preserves home-identity compromise risk.");
+          }
+          gates.push("Authorize content introduced into or exported from the hub separately. Do not mirror production sites, merge home GALs/mailboxes, auto-forward protected mail, or imply access to either production core.");
+        }
+        if ((cloud === "china" || cloud === "other") && !nativeHub) {
+          gates.push(cloud === "china"
+            ? "No native Government-to-China B2B guest/authenticated meeting route is established. Do not generalize Commercial-to-China support to GCC High."
+            : "Identify the sovereign offering and obtain explicit product support evidence for the intended GCC High workload pair.");
+          if (!["transfer", "mail"].includes(need) && eligibility !== "disallowed") {
+            posture = "Native route not established";
+            title = "Confirm native workload support before deployment";
+          }
+        }
+        if (information === "controlled") gates.push("Obtain information-owner approval for the exact FCI/CUI/internal-data category, external endpoint, and any disclosure; do not treat these categories as interchangeable.");
+        if (information === "export") gates.push("Obtain customer export/legal/program review for the exact information, people, locations, technology, and destination before any viewing, meeting, or transfer.");
+        if (nativeHub && (cloud === "china" || cloud === "other")) gates.push("No home-to-GCC High B2B guest or authenticated cross-cloud meeting connection is enabled by native hub accounts. Independently validate the person's eligibility, allowed geography/device, and any source-data release.");
+        if (need === "files" || need === "workspace") {
+          gates.push(cloud === "gcch" || nativeHub
+            ? "Validate project isolation, specific-recipient sharing, protected-file coauthoring, approved clients, download/sync behavior, and revocation."
+            : "Resolve the GCC High file-sharing documentation mismatch with a tenant pilot and Microsoft confirmation before committing to cross-environment file access.");
+        }
+        if (need === "workspace") gates.push(nativeHub
+          ? "Use the approved native hub accounts and required service licenses for H's teams; do not confuse native members with unsupported cross-cloud external Members. GCC High shared-channel limits still apply."
+          : "Use B2B Guest type for cross-cloud Teams; do not depend on shared channels or assume synchronization grants project membership.");
+        if (need === "meeting") gates.push(nativeHub
+          ? "Test native hub sign-in, MFA, host meeting policy, approved clients, and explicit participant grants; any separate home-identity meeting connection needs its own support and trust assessment."
+          : "Test guest versus non-guest join, reciprocal meeting direction, scoped MFA trust, host policy, and the approved client/network path. Do not blanket-exempt external users from MFA.");
+        if (need === "apps") gates.push(nativeHub
+          ? "Confirm the application's GCC High-native account support and enforce hub-tenant issuer/audience, assignment, roles, and object-level authorization. Home-tenant application access is not implied."
+          : "Confirm application support for this cloud pair and enforce resource-tenant issuer/audience, assignment, roles, and object-level authorization.");
+        if (need === "transfer") gates.push("A release design needs separate authority, approved staging/inspection, fail-closed handling of uninspectable files, a verified destination, and an approval-to-receipt chain.");
+        if (need === "mail") {
+          gates.push("Approve permitted message/metadata content, contact publication, recipient protection, and calendar detail independently.");
+          if (cloud === "dod") gates.push("Exclude cross-cloud DoD Exchange organization relationships: the Exchange-specific documentation does not support them.");
+        }
+        gates.push("Before production, confirm feature availability and licensing in each tenant, verify settings, record negative test results, and assign an owner.");
+        return { cloud, information, eligibility, need, placement, hubIdentity, posture, title, candidate: candidate[0], workloadPath: routes[need][0], summary: candidate[1], gates };
+      }
+
+      function renderDecision() {
+        decision = calculateDecision();
+        document.getElementById("hub-identity-field").hidden = decision.placement !== "hub";
+        document.getElementById("decision-posture").textContent = decision.posture;
+        document.getElementById("decision-route").textContent = decision.title;
+        const label = decision.title === decision.candidate ? "" : "Configuration to evaluate: " + decision.candidate + ". ";
+        document.getElementById("decision-summary").textContent = label + decision.summary;
+        const list = document.getElementById("decision-gates");
+        list.replaceChildren();
+        decision.gates.forEach(text => {
+          const li = document.createElement("li");
+          li.textContent = text;
+          list.append(li);
+        });
+        document.getElementById("decision-caveat").textContent = (decision.placement === "hub"
+          ? "The workload matrix covers connections from the selected home cloud, not native hub accounts. Assess each home-to-hub connection separately."
+          : "Cloud pair: " + cloudNames[decision.cloud] + " and GCC High.");
+      }
+
+      function synchronizeCloud(value) {
+        matrixCloud.value = value;
+        scenarioCloud.value = value;
+        renderMatrix();
+        renderDecision();
+      }
+      matrixCloud.addEventListener("change", () => synchronizeCloud(matrixCloud.value));
+      scenarioCloud.addEventListener("change", () => synchronizeCloud(scenarioCloud.value));
+      search.addEventListener("input", renderMatrix);
+      document.getElementById("decision-form").addEventListener("change", renderDecision);
+      document.getElementById("decision-form").addEventListener("submit", event => event.preventDefault());
+      document.getElementById("decision-form").addEventListener("reset", () => {
+        requestAnimationFrame(() => synchronizeCloud(scenarioCloud.value));
+      });
+
+      function updateChecks() {
+        const noted = checkboxes.filter(input => input.checked).length;
+        document.getElementById("check-count").textContent = noted + " of " + checkboxes.length + " evidence items noted";
+        const progress = document.getElementById("check-progress");
+        progress.max = checkboxes.length;
+        progress.value = noted;
+      }
+      checkboxes.forEach(input => input.addEventListener("change", updateChecks));
+
+      const playbooks = [...document.querySelectorAll("details[data-playbook]")];
+      const expandButton = document.getElementById("expand-playbooks");
+      function updateExpandButton() {
+        const allOpen = playbooks.every(details => details.open);
+        expandButton.setAttribute("aria-pressed", String(allOpen));
+        expandButton.textContent = allOpen ? "Collapse all playbooks" : "Expand all playbooks";
+      }
+      expandButton.addEventListener("click", () => {
+        const open = !playbooks.every(details => details.open);
+        playbooks.forEach(details => { details.open = open; });
+        updateExpandButton();
+      });
+      playbooks.forEach(details => details.addEventListener("toggle", updateExpandButton));
+
+      const themeButton = document.getElementById("theme-toggle");
+      function updateThemeButton() {
+        const dark = document.documentElement.getAttribute("data-theme") === "dark";
+        themeButton.textContent = dark ? "Light mode" : "Dark mode";
+        themeButton.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
+      }
+      themeButton.addEventListener("click", () => {
+        const dark = document.documentElement.getAttribute("data-theme") === "dark";
+        document.documentElement.setAttribute("data-theme", dark ? "light" : "dark");
+        updateThemeButton();
+      });
+
+      let printState = null;
+      window.addEventListener("beforeprint", () => {
+        if (printState) return;
+        printState = { open: playbooks.map(details => details.open), search: search.value, theme: document.documentElement.getAttribute("data-theme") };
+        playbooks.forEach(details => { details.open = true; });
+        search.value = "";
+        document.documentElement.setAttribute("data-theme", "light");
+        renderMatrix();
+      });
+      window.addEventListener("afterprint", () => {
+        if (!printState) return;
+        playbooks.forEach((details, index) => { details.open = printState.open[index]; });
+        search.value = printState.search;
+        document.documentElement.setAttribute("data-theme", printState.theme);
+        printState = null;
+        renderMatrix();
+        updateExpandButton();
+        updateThemeButton();
+      });
+
+      document.getElementById("export-brief").addEventListener("click", () => {
+        const sources = [...document.querySelectorAll(".source-list > li")].map(li => ({
+          id: li.id.replace("source-", ""), title: li.querySelector("a").textContent, url: li.querySelector("a").href
+        }));
+        const brief = {
+          document: "GCC High collaboration architecture workshop brief",
+          version: "1.1", evidenceReviewedOn: reviewedOn, exportedAt: new Date().toISOString(),
+          advisoryOnly: true, tenantInspected: false, scenario: calculateDecision(),
+          evidenceNotes: checkboxes.map(input => ({
+            id: input.value, title: input.closest("label").querySelector("strong").textContent,
+            notedByReader: input.checked, executedByThisGuide: false
+          })),
+          unresolvedCustomerDecisions: ["Information categories", "Actual partners", "Recipient eligibility", "Data destinations", "Trust and UX", "Scale and lifecycle", "Tenant readiness", "Authorization and evidence", "Delivery ownership"],
+          sourceConflicts: ["GCC High file-sharing service wording versus cross-cloud workload guidance", "Dated sync preview wording versus current Entra support documentation"],
+          sources
+        };
+        const blob = new Blob([JSON.stringify(brief, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = "gcc-high-collaboration-workshop-brief.json";
+        document.body.append(anchor);
+        anchor.click();
+        anchor.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        document.getElementById("export-status").textContent = "Download requested. Save the brief using your browser; no file is sent to a service.";
+      });
+
+      const navigation = [...document.querySelectorAll(".nav-link")];
+      const navigationDrawer = document.getElementById("navigation-drawer");
+      const navigationToggle = document.getElementById("navigation-toggle");
+      let navigationTarget = null;
+      navigationToggle.addEventListener("click", () => {
+        navigationDrawer.showModal();
+        navigationToggle.setAttribute("aria-expanded", "true");
+        document.body.classList.add("drawer-open");
+      });
+      document.getElementById("navigation-close").addEventListener("click", () => navigationDrawer.close());
+      document.getElementById("print-guide").addEventListener("click", () => {
+        navigationDrawer.close();
+        window.print();
+      });
+      // Embedded browser previews do not always dispatch the native cancel event.
+      document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && navigationDrawer.open) {
+          event.preventDefault();
+          navigationDrawer.close();
+        }
+      });
+      navigationDrawer.addEventListener("click", event => {
+        if (event.target !== navigationDrawer) return;
+        const bounds = navigationDrawer.getBoundingClientRect();
+        if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) navigationDrawer.close();
+      });
+      navigationDrawer.addEventListener("close", () => {
+        navigationToggle.setAttribute("aria-expanded", "false");
+        document.body.classList.remove("drawer-open");
+        const focusTarget = navigationTarget || navigationToggle;
+        navigationTarget = null;
+        if (focusTarget !== navigationToggle) focusTarget.setAttribute("tabindex", "-1");
+        focusTarget.focus({ preventScroll: true });
+      });
+      navigation.forEach(link => link.addEventListener("click", () => {
+        navigationTarget = document.getElementById(link.hash.slice(1));
+        navigationDrawer.close();
+      }));
+      if ("IntersectionObserver" in window) {
+        const observer = new IntersectionObserver(entries => {
+          const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+          if (!visible.length) return;
+          const target = "#" + visible[0].target.id;
+          navigation.forEach(link => {
+            if (link.getAttribute("href") === target) link.setAttribute("aria-current", "location");
+            else link.removeAttribute("aria-current");
+          });
+        }, { rootMargin: "-100px 0px -65% 0px", threshold: 0 });
+        document.querySelectorAll("main > section").forEach(section => observer.observe(section));
+      }
+      renderMatrix();
+      renderDecision();
+      updateChecks();
+      updateExpandButton();
+      updateThemeButton();
+    })();
+  </script>
+</body>
+</html>
